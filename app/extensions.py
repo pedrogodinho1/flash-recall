@@ -1,11 +1,47 @@
+from flask import flash, jsonify, redirect, request, url_for
+from flask_login import LoginManager
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
 # Instâncias sem app vinculado evitam imports circulares entre fábrica, modelos e rotas.
 db = SQLAlchemy()
 migrate = Migrate()
+login_manager = LoginManager()
+csrf = CSRFProtect()
+
+login_manager.login_view = "auth.login"
+login_manager.login_message = "Faça login para acessar esta página."
+login_manager.login_message_category = "info"
+# `strong` invalida a sessão se IP ou User-Agent mudarem de forma inesperada.
+login_manager.session_protection = "strong"
+
+
+@login_manager.user_loader
+def _load_user(user_id: str):
+    from app.models import User
+
+    try:
+        parsed_id = int(user_id)
+    except (TypeError, ValueError):
+        return None
+    return db.session.get(User, parsed_id)
+
+
+@login_manager.unauthorized_handler
+def _handle_unauthorized():
+    # Clientes JSON (fetch/API) recebem 401 em vez de redirecionamento HTML para o login.
+    wants_json = (
+        request.is_json
+        or request.accept_mimetypes.best == "application/json"
+    )
+    if wants_json:
+        return jsonify({"error": "Autenticação obrigatória."}), 401
+
+    flash(login_manager.login_message, login_manager.login_message_category)
+    return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
 
 
 # O SQLite ignora chaves estrangeiras (e ON DELETE CASCADE/SET NULL) por padrão;

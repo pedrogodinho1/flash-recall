@@ -46,3 +46,11 @@ npm run build:css
 ```
 
 O arquivo `app/static/css/output.css` está listado no `.gitignore` por ser um artefato gerado. Em ambientes de deploy sem Node.js, remova essa linha do `.gitignore` e versione o arquivo compilado após rodar `npm run build:css`.
+
+## Testes
+
+Para rodar a suíte de testes do backend (modelos, SQLite e autenticação):
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
