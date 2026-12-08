@@ -5,3 +5,166 @@
 @import "tailwindcss" source(none);
 @source "../../templates/**/*.html";
 @source "../js/**/*.js";
+
+/* Tokens oficiais da identidade Editorial Paper & Ink (ver skills/visual_design_system_skill.md). */
+:root {
+  --bg-paper: #F6F2E9;
+  --bg-card: #FAF7F0;
+  --bg-subtle: #EDE7DA;
+  --ink-primary: #232220;
+  --ink-secondary: #5C5852;
+  --border-hairline: #C9C2B6;
+  --border-strong: #8C857B;
+  --ink-accent: #3D3A35;
+  --ink-danger: #8B3A3A;
+  --ink-success: #3B5E47;
+}
+
+/* Registra os mesmos tokens no tema do Tailwind v4 para uso direto em utilitários (bg-paper, text-ink, etc.). */
+@theme {
+  --color-paper: #F6F2E9;
+  --color-card: #FAF7F0;
+  --color-subtle: #EDE7DA;
+  --color-ink: #232220;
+  --color-ink-hover: #3A3835;
+  --color-ink-muted: #5C5852;
+  --color-ink-accent: #3D3A35;
+  --color-hairline: #C9C2B6;
+  --color-hairline-strong: #8C857B;
+  --color-danger: #8B3A3A;
+  --color-success: #3B5E47;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+  }
+
+  body {
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    min-height: 100vh;
+  }
+
+  ::selection {
+    background-color: var(--bg-subtle);
+    color: var(--ink-primary);
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 1.5px solid var(--ink-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .editorial-label {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--ink-secondary);
+  }
+
+  .paper-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: 0.125rem;
+    box-shadow: 0 1px 2px rgba(35, 34, 32, 0.06);
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: var(--ink-primary);
+    color: var(--bg-paper);
+    border: 1px solid var(--ink-primary);
+    border-radius: 0.125rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out;
+    cursor: pointer;
+  }
+
+  .btn-primary:hover {
+    background-color: #3A3835;
+    border-color: #3A3835;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: transparent;
+    color: var(--ink-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 0.125rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out;
+    cursor: pointer;
+  }
+
+  .btn-secondary:hover {
+    background-color: var(--bg-subtle);
+    border-color: var(--ink-primary);
+  }
+
+  .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: transparent;
+    color: var(--ink-danger);
+    border: 1px solid color-mix(in srgb, var(--ink-danger) 50%, transparent);
+    border-radius: 0.125rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out;
+    cursor: pointer;
+  }
+
+  .btn-danger:hover {
+    background-color: color-mix(in srgb, var(--ink-danger) 10%, transparent);
+    border-color: var(--ink-danger);
+  }
+
+  .paper-input {
+    width: 100%;
+    background-color: var(--bg-card);
+    color: var(--ink-primary);
+    border: 1px solid var(--border-hairline);
+    border-radius: 0.125rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    transition: border-color 150ms ease-out;
+  }
+
+  .paper-input::placeholder {
+    color: color-mix(in srgb, var(--ink-secondary) 70%, transparent);
+  }
+
+  .paper-input:focus {
+    border-color: var(--ink-accent);
+    outline: none;
+  }
+}

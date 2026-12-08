@@ -4,11 +4,61 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Flash Recall{% endblock %}</title>
+  {# Fontes oficiais do sistema visual: Fraunces (display), Plus Jakarta Sans (UI) e Newsreader (leitura). #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   {# CSS compilado pelo Tailwind CLI (npm run watch:css ou build:css); não editar manualmente. #}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/output.css') }}">
+  {% block head %}{% endblock %}
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
-  {% block content %}{% endblock %}
+<body class="flex min-h-screen flex-col bg-paper font-sans text-ink antialiased">
+  <header class="border-b border-hairline">
+    <div class="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
+      <a href="{{ url_for('main.index') }}" class="group flex flex-col">
+        <span class="editorial-label">Flashcard Web App</span>
+        <span class="font-display text-2xl font-semibold tracking-tight text-ink group-hover:underline group-hover:underline-offset-4">
+          Flash Recall
+        </span>
+      </a>
+
+      {# Área reservada para links de navegação e sessão (preenchida com o sistema de login no passo 3). #}
+      <nav aria-label="Navegação principal" class="flex items-center gap-6">
+        {% block nav %}{% endblock %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="mb-8 space-y-3" role="status" aria-live="polite">
+          {% for category, message in messages %}
+            {% if category == 'error' %}
+              {% set flash_style = 'border-danger/60 text-danger' %}
+            {% elif category == 'success' %}
+              {% set flash_style = 'border-success/60 text-success' %}
+            {% else %}
+              {% set flash_style = 'border-hairline-strong text-ink-muted' %}
+            {% endif %}
+            <div class="rounded-sm border bg-card px-4 py-3 text-sm {{ flash_style }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="border-t border-hairline">
+    <div class="mx-auto flex max-w-5xl flex-col gap-2 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+      <span class="editorial-label">The Active Recall Platform</span>
+      <span class="editorial-label">Memorize &bull; Recall &bull; Retain</span>
+    </div>
+  </footer>
+
   {% block scripts %}{% endblock %}
 </body>
 </html>
