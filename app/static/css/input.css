@@ -1,0 +1,7 @@
+/*
+ * `source(none)` desativa a varredura automática da raiz do projeto (arquivos Python,
+ * docs, etc.) e restringe o Tailwind CLI apenas aos templates e scripts JS abaixo.
+ */
+@import "tailwindcss" source(none);
+@source "../../templates/**/*.html";
+@source "../js/**/*.js";

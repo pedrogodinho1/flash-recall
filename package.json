@@ -1,0 +1,14 @@
+{
+  "name": "flash-recall",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Flash Recall web application",
+  "scripts": {
+    "watch:css": "tailwindcss -i ./app/static/css/input.css -o ./app/static/css/output.css --watch",
+    "build:css": "tailwindcss -i ./app/static/css/input.css -o ./app/static/css/output.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

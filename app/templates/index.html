@@ -1,0 +1,20 @@
+{# Página inicial temporária para validar a renderização do Flask com o Tailwind CLI. #}
+{% extends "base.html" %}
+
+{% block title %}Flash Recall{% endblock %}
+
+{% block content %}
+<main class="mx-auto flex min-h-screen max-w-2xl items-center justify-center px-6">
+  <section class="w-full rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-lg">
+    <span class="inline-block rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
+      Tailwind CLI ativo
+    </span>
+    <h1 class="mt-4 text-3xl font-semibold tracking-tight text-white">
+      Flash Recall
+    </h1>
+    <p class="mt-2 text-sm text-slate-400">
+      Servidor Flask rodando com CSS compilado localmente em <code>app/static/css/output.css</code>.
+    </p>
+  </section>
+</main>
+{% endblock %}
