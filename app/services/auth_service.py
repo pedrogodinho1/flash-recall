@@ -10,7 +10,7 @@ from app.models import User
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_NAME_LENGTH = 2
-MAX_NAME_LENGTH = 120
+MAX_NAME_LENGTH = 50
 MAX_EMAIL_LENGTH = 255
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128

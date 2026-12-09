@@ -19,9 +19,14 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <div>
-          <label for="name" class="editorial-label mb-2 block text-ink">
-            Nome
-          </label>
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <label for="name" class="editorial-label block text-ink">
+              Nome
+            </label>
+            <span data-limit-counter="name" class="limit-counter font-mono text-[11px] text-ink-muted">
+              {{ (form_data.name|length) if form_data and form_data.name else 0 }}/{{ max_name_length }}
+            </span>
+          </div>
           <input
             id="name"
             name="name"
@@ -29,11 +34,15 @@
             value="{{ form_data.name if form_data else '' }}"
             required
             minlength="2"
-            maxlength="120"
+            data-max-length="{{ max_name_length }}"
             autocomplete="name"
             placeholder="Seu nome"
             class="paper-input {% if error_field == 'name' %}border-danger{% endif %}"
           >
+          <p data-limit-warning="name" role="alert" hidden class="limit-warning mt-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-circle-exclamation-point h-4 w-4 shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            <span data-limit-warning-text="name"></span>
+          </p>
         </div>
 
         <div>
@@ -140,4 +149,5 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/password-toggle.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/char-limit.js') }}" defer></script>
 {% endblock %}

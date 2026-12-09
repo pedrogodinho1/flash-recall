@@ -3,6 +3,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf.csrf import generate_csrf
 
 from app.services.auth_service import (
+    MAX_NAME_LENGTH,
     AuthError,
     authenticate_user,
     is_safe_redirect_url,
@@ -52,7 +53,7 @@ def register():
     if request.method == "GET":
         if _wants_json():
             return jsonify({"endpoint": "register", "fields": ["name", "email", "password", "password_confirm"]}), 200
-        return render_template("auth/register.html", form_data={})
+        return render_template("auth/register.html", form_data={}, max_name_length=MAX_NAME_LENGTH)
 
     payload = _get_payload()
     password_confirm = payload.get("password_confirm") if "password_confirm" in payload else None
@@ -73,6 +74,7 @@ def register():
                 "auth/register.html",
                 error=err.message,
                 error_field=err.field,
+                max_name_length=MAX_NAME_LENGTH,
                 form_data={
                     "name": payload.get("name", ""),
                     "email": payload.get("email", ""),

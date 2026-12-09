@@ -30,10 +30,16 @@ def create_app(config_overrides: dict | None = None) -> Flask:
 
     # Imports locais evitam dependência circular caso outros módulos importem de `app`.
     from app.auth import auth_bp
+    from app.cards import cards_bp
     from app.routes import main_bp
+    from app.services.flashcard_service import is_dark_color
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(cards_bp)
+
+    # Filtro Jinja para ajustar automaticamente a cor da tinta em cards com fundo escuro.
+    app.jinja_env.filters["is_dark_color"] = is_dark_color
 
     # Garante resposta consistente quando um formulário ou requisição chegar sem token CSRF válido.
     @app.errorhandler(CSRFError)

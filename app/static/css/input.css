@@ -211,4 +211,159 @@
       transition: none;
     }
   }
+
+  /* Superfície do flashcard com adaptação automática de contraste para cores escuras. */
+  .card-surface {
+    background-color: var(--bg-card);
+    color: var(--ink-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 0.125rem;
+    box-shadow: 0 1px 2px rgba(35, 34, 32, 0.06);
+    transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out;
+  }
+
+  .card-surface .card-textarea {
+    width: 100%;
+    resize: none;
+    background-color: color-mix(in srgb, var(--bg-card) 75%, transparent);
+    color: var(--ink-primary);
+    border: 1px solid color-mix(in srgb, var(--ink-primary) 22%, transparent);
+    border-radius: 0.125rem;
+    padding: 0.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    transition: border-color 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
+  }
+
+  .card-surface .card-textarea::placeholder {
+    color: color-mix(in srgb, var(--ink-primary) 50%, transparent);
+  }
+
+  .card-surface .card-textarea:focus {
+    border-color: var(--ink-primary);
+    outline: none;
+  }
+
+  .card-surface[data-dark="true"] {
+    color: var(--bg-paper);
+    border-color: color-mix(in srgb, var(--bg-paper) 28%, transparent);
+  }
+
+  .card-surface[data-dark="true"] .card-field-label {
+    color: color-mix(in srgb, var(--bg-paper) 78%, transparent);
+  }
+
+  .card-surface[data-dark="true"] .card-textarea {
+    background-color: rgba(246, 242, 233, 0.08);
+    color: var(--bg-paper);
+    border-color: rgba(246, 242, 233, 0.28);
+  }
+
+  .card-surface[data-dark="true"] .card-textarea::placeholder {
+    color: rgba(246, 242, 233, 0.55);
+  }
+
+  .card-surface[data-dark="true"] .card-textarea:focus {
+    border-color: var(--bg-paper);
+  }
+
+  /* Mantém 1px transparente para evitar salto de layout ao alternar a borda. */
+  .card-surface[data-bordered="false"] {
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  /* Bolinhas de seleção de cor fora do card (sem hover:scale). */
+  .color-swatch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+    transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+
+  .color-swatch:hover {
+    border-color: var(--ink-primary);
+  }
+
+  .color-swatch[aria-pressed="true"] {
+    border-color: var(--ink-primary);
+    box-shadow: 0 0 0 2px var(--bg-paper), 0 0 0 3.5px var(--ink-primary);
+  }
+
+  .color-swatch-custom {
+    border-style: dashed;
+  }
+
+  .color-swatch-custom[aria-pressed="true"] {
+    border-style: solid;
+  }
+
+  /* Saída suave para cima nos avisos flash (auto-fechamento em 10s ou clique no X). */
+  .flash-alert {
+    overflow: hidden;
+    transition: transform 240ms ease-out, opacity 220ms ease-out, max-height 260ms ease-out, padding 260ms ease-out, margin 260ms ease-out, border-width 260ms ease-out;
+  }
+
+  .flash-alert.is-leaving {
+    opacity: 0;
+    transform: translateY(-12px);
+    max-height: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    border-width: 0 !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flash-alert {
+      transition: none;
+    }
+  }
+
+  /* Aviso e destaque quando um campo excede o limite de caracteres. */
+  .paper-input.is-over-limit,
+  .card-surface .card-textarea.is-over-limit {
+    border-color: var(--ink-danger);
+  }
+
+  .limit-counter.is-over-limit {
+    color: var(--ink-danger);
+    font-weight: 600;
+  }
+
+  .limit-warning {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--ink-danger);
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+
+  .limit-warning[hidden] {
+    display: none;
+  }
+
+  /* Em cards de fundo escuro, aplica superfície clara ao aviso para preservar o contraste do vermelho. */
+  .card-surface[data-dark="true"] .limit-warning {
+    background-color: var(--bg-paper);
+    border: 1px solid color-mix(in srgb, var(--ink-danger) 55%, transparent);
+    border-radius: 0.125rem;
+    padding: 0.375rem 0.625rem;
+  }
+
+  .card-surface[data-dark="true"] .limit-counter {
+    color: color-mix(in srgb, var(--bg-paper) 75%, transparent);
+  }
+
+  .card-surface[data-dark="true"] .limit-counter.is-over-limit {
+    color: #F2B8B5;
+  }
 }

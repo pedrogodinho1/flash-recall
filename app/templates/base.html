@@ -131,7 +131,7 @@
   <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 py-8 sm:py-10">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <div class="mb-6 space-y-3" role="status" aria-live="polite">
+        <div data-flash-stack class="mb-6 space-y-3" role="status" aria-live="polite">
           {% for category, message in messages %}
             {% if category == 'error' %}
               {% set flash_style = 'border-danger/60 text-danger' %}
@@ -140,8 +140,20 @@
             {% else %}
               {% set flash_style = 'border-hairline-strong text-ink-muted' %}
             {% endif %}
-            <div class="rounded-sm border bg-card px-4 py-3 text-sm {{ flash_style }}">
-              {{ message }}
+            <div
+              data-flash-alert
+              data-auto-dismiss="10000"
+              class="flash-alert flex items-center justify-between gap-4 rounded-sm border bg-card px-4 py-3 text-sm {{ flash_style }}"
+            >
+              <span>{{ message }}</span>
+              <button
+                type="button"
+                data-flash-close
+                aria-label="Fechar aviso"
+                class="shrink-0 cursor-pointer opacity-70 transition-opacity duration-150 hover:opacity-100"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-x h-4 w-4"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
             </div>
           {% endfor %}
         </div>
@@ -157,6 +169,7 @@
     </div>
   </footer>
 
+  <script src="{{ url_for('static', filename='js/flash-alerts.js') }}" defer></script>
   {% if current_user.is_authenticated %}
     <script src="{{ url_for('static', filename='js/account-menu.js') }}" defer></script>
   {% endif %}
