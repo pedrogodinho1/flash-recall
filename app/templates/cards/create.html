@@ -1,15 +1,16 @@
 {% extends "base.html" %}
+{% set is_edit = mode == 'edit' %}
 
-{% block title %}Flash Recall - Criar Flashcard{% endblock %}
+{% block title %}Flash Recall - {{ 'Editar Flashcard' if is_edit else 'Criar Flashcard' }}{% endblock %}
 
 {% block content %}
 <section class="mx-auto w-full max-w-5xl">
   <header class="text-center">
     <h1 class="font-display text-4xl font-semibold tracking-tight text-ink md:text-5xl">
-      Criar Novo Flashcard
+      {{ 'Editar Flashcard' if is_edit else 'Criar Novo Flashcard' }}
     </h1>
     <p class="mt-3 text-sm text-ink-muted">
-      Preencha a frente e o verso do card e personalize as cores de estudo.
+      {{ 'Atualize a frente, o verso ou o estilo do seu card.' if is_edit else 'Preencha a frente e o verso do card e personalize as cores de estudo.' }}
     </p>
   </header>
 
@@ -19,14 +20,14 @@
     </div>
   {% endif %}
 
-  <form method="post" action="{{ url_for('cards.create') }}" class="mt-8" novalidate>
+  <form method="post" action="{{ action_url }}" class="mt-8" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
     {# Campo para nome do card posicionado no cabeçalho do formulário, à frente da legenda. #}
     <div class="mx-auto max-w-2xl border-t border-hairline pt-5 pb-2">
       <div class="grid items-center justify-center gap-x-3 gap-y-1.5 sm:grid-cols-[auto_minmax(0,28rem)]">
         <label for="title" class="editorial-label shrink-0 text-ink">
-          Adicione um card:
+          {{ 'Nome do card:' if is_edit else 'Adicione um card:' }}
         </label>
         <input
           id="title"
@@ -297,7 +298,7 @@
         type="submit"
         class="btn-primary px-7 py-2.5 text-xs font-semibold uppercase tracking-[0.16em]"
       >
-        Criar Flashcard
+        {{ 'Salvar Alterações' if is_edit else 'Criar Flashcard' }}
       </button>
     </div>
   </form>

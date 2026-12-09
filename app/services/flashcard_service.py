@@ -1,11 +1,14 @@
+from dataclasses import dataclass
+import math
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.extensions import db
 from app.models import Flashcard, Folder
 
 DEFAULT_CARD_COLOR = "#FAF7F0"
+CARDS_PER_PAGE = 20
 
 # Paleta editorial dessaturada oferecida por padrão no seletor de cores.
 PRESET_CARD_COLORS: tuple[tuple[str, str], ...] = (
@@ -86,17 +89,14 @@ def normalize_border_radius(value) -> int:
     return parsed
 
 
-def create_flashcard(
-    user_id: int,
+def _validate_card_fields(
     title: str,
     front: str,
     back: str,
-    front_color: str | None = None,
-    back_color: str | None = None,
-    has_border: bool = True,
-    border_radius: int | str | None = DEFAULT_BORDER_RADIUS,
-    folder_id: int | None = None,
-) -> Flashcard:
+    front_color: str | None,
+    back_color: str | None,
+    border_radius: int | str | None,
+) -> tuple[str, str, str, str, str, int]:
     clean_title = (title or "").strip()
     clean_front = (front or "").strip()
     clean_back = (back or "").strip()
@@ -125,6 +125,61 @@ def create_flashcard(
     clean_front_color = normalize_hex_color(front_color, field="front_color")
     clean_back_color = normalize_hex_color(back_color, field="back_color")
     clean_radius = normalize_border_radius(border_radius)
+    return clean_title, clean_front, clean_back, clean_front_color, clean_back_color, clean_radius
+
+
+def get_user_flashcard(user_id: int, card_id: int) -> Flashcard:
+    """Busca o card garantindo que pertence ao usuário autenticado (evita IDOR)."""
+    card = db.session.scalar(
+        select(Flashcard).where(Flashcard.id == card_id, Flashcard.user_id == user_id)
+    )
+    if card is None:
+        raise FlashcardError("Flashcard não encontrado.", status_code=404)
+    return card
+
+
+def _ensure_unique_title(
+    user_id: int,
+    clean_title: str,
+    exclude_card_id: int | None = None,
+) -> None:
+    """Impede nomes duplicados (case-insensitive) entre os cards do mesmo usuário."""
+    query = select(Flashcard.id).where(
+        Flashcard.user_id == user_id,
+        func.lower(Flashcard.title) == clean_title.lower(),
+    )
+    if exclude_card_id is not None:
+        query = query.where(Flashcard.id != exclude_card_id)
+
+    if db.session.scalar(query.limit(1)) is not None:
+        raise FlashcardError(
+            "Você já possui um card com esse nome.",
+            status_code=409,
+            field="title",
+        )
+
+
+def create_flashcard(
+    user_id: int,
+    title: str,
+    front: str,
+    back: str,
+    front_color: str | None = None,
+    back_color: str | None = None,
+    has_border: bool = True,
+    border_radius: int | str | None = DEFAULT_BORDER_RADIUS,
+    folder_id: int | None = None,
+) -> Flashcard:
+    (
+        clean_title,
+        clean_front,
+        clean_back,
+        clean_front_color,
+        clean_back_color,
+        clean_radius,
+    ) = _validate_card_fields(title, front, back, front_color, back_color, border_radius)
+
+    _ensure_unique_title(user_id, clean_title)
 
     if folder_id is not None:
         folder = db.session.scalar(
@@ -149,6 +204,81 @@ def create_flashcard(
     return card
 
 
+def update_flashcard(
+    user_id: int,
+    card_id: int,
+    title: str,
+    front: str,
+    back: str,
+    front_color: str | None = None,
+    back_color: str | None = None,
+    has_border: bool = True,
+    border_radius: int | str | None = DEFAULT_BORDER_RADIUS,
+) -> Flashcard:
+    card = get_user_flashcard(user_id, card_id)
+    (
+        clean_title,
+        clean_front,
+        clean_back,
+        clean_front_color,
+        clean_back_color,
+        clean_radius,
+    ) = _validate_card_fields(title, front, back, front_color, back_color, border_radius)
+
+    _ensure_unique_title(user_id, clean_title, exclude_card_id=card.id)
+
+    card.title = clean_title
+    card.front = clean_front
+    card.back = clean_back
+    card.front_color = clean_front_color
+    card.back_color = clean_back_color
+    card.has_border = bool(has_border)
+    card.border_radius = clean_radius
+    db.session.commit()
+    return card
+
+
+def delete_flashcard(user_id: int, card_id: int) -> None:
+    card = get_user_flashcard(user_id, card_id)
+    db.session.delete(card)
+    db.session.commit()
+
+
+@dataclass(frozen=True)
+class FlashcardPage:
+    items: list[Flashcard]
+    page: int
+    per_page: int
+    total: int
+    total_pages: int
+    has_any_cards: bool
+
+    @property
+    def has_prev(self) -> bool:
+        return self.page > 1
+
+    @property
+    def has_next(self) -> bool:
+        return self.page < self.total_pages
+
+    def page_numbers(self) -> list[int | None]:
+        """Gera lista compacta de páginas (None indica reticências) para a barra de paginação."""
+        if self.total_pages <= 7:
+            return list(range(1, self.total_pages + 1))
+
+        pages: list[int | None] = [1]
+        start = max(2, self.page - 1)
+        end = min(self.total_pages - 1, self.page + 1)
+
+        if start > 2:
+            pages.append(None)
+        pages.extend(range(start, end + 1))
+        if end < self.total_pages - 1:
+            pages.append(None)
+        pages.append(self.total_pages)
+        return pages
+
+
 def list_user_flashcards(user_id: int) -> list[Flashcard]:
     return list(
         db.session.scalars(
@@ -156,6 +286,61 @@ def list_user_flashcards(user_id: int) -> list[Flashcard]:
             .where(Flashcard.user_id == user_id)
             .order_by(Flashcard.created_at.desc(), Flashcard.id.desc())
         ).all()
+    )
+
+
+VALID_SORT_ORDERS = {"recent", "asc", "desc"}
+
+
+def paginate_user_flashcards(
+    user_id: int,
+    page: int = 1,
+    per_page: int = CARDS_PER_PAGE,
+    search: str | None = None,
+    sort: str = "recent",
+) -> FlashcardPage:
+    """Retorna uma página de flashcards do usuário (limite padrão: 20 por página)."""
+    clean_search = (search or "").strip()
+    clean_sort = sort if sort in VALID_SORT_ORDERS else "recent"
+
+    # Verifica se o usuário possui ao menos um card antes de aplicar o filtro de busca.
+    any_id = db.session.scalar(select(Flashcard.id).where(Flashcard.user_id == user_id).limit(1))
+    has_any_cards = any_id is not None
+
+    filters = [Flashcard.user_id == user_id]
+    if clean_search:
+        filters.append(Flashcard.title.ilike(f"%{clean_search}%"))
+
+    if clean_sort == "asc":
+        order_clauses = (func.lower(Flashcard.title).asc(), Flashcard.id.asc())
+    elif clean_sort == "desc":
+        order_clauses = (func.lower(Flashcard.title).desc(), Flashcard.id.desc())
+    else:
+        order_clauses = (Flashcard.created_at.desc(), Flashcard.id.desc())
+
+    total = db.session.scalar(select(func.count(Flashcard.id)).where(*filters)) or 0
+    total_pages = max(1, math.ceil(total / per_page))
+    # Garante que páginas fora do intervalo (ex.: após excluir o 21º card) caiam na última válida.
+    safe_page = min(max(1, page), total_pages)
+    offset = (safe_page - 1) * per_page
+
+    items = list(
+        db.session.scalars(
+            select(Flashcard)
+            .where(*filters)
+            .order_by(*order_clauses)
+            .limit(per_page)
+            .offset(offset)
+        ).all()
+    )
+
+    return FlashcardPage(
+        items=items,
+        page=safe_page,
+        per_page=per_page,
+        total=total,
+        total_pages=total_pages,
+        has_any_cards=has_any_cards,
     )
 
 

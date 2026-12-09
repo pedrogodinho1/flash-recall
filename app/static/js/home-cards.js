@@ -1,0 +1,259 @@
+// Controla pesquisa por nome, seletor de visualização (padrão/tabela) e modais na home.
+document.addEventListener("DOMContentLoaded", () => {
+  const workspace = document.querySelector("[data-cards-workspace]");
+  if (!workspace) return;
+
+  const VIEW_STORAGE_KEY = "flash_recall_home_view";
+
+  const normalizeText = (text) =>
+    (text || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+
+  // --- 1. Alternância de visualização (padrão vs tabela) ---
+  const viewMenu = workspace.querySelector("[data-view-menu]");
+  const viewTrigger = workspace.querySelector("[data-view-menu-trigger]");
+  const viewPanelMenu = workspace.querySelector("[data-view-menu-panel]");
+  const viewOptions = Array.from(workspace.querySelectorAll("[data-view-option]"));
+  const gridPanel = workspace.querySelector('[data-view-panel="grid"]');
+  const tablePanel = workspace.querySelector('[data-view-panel="table"]');
+
+  let currentView = localStorage.getItem(VIEW_STORAGE_KEY) === "table" ? "table" : "grid";
+
+  const setMenuOpen = (open) => {
+    if (!viewPanelMenu || !viewTrigger) return;
+    viewPanelMenu.hidden = !open;
+    viewTrigger.setAttribute("aria-expanded", String(open));
+  };
+
+  const applyView = (mode) => {
+    currentView = mode === "table" ? "table" : "grid";
+    localStorage.setItem(VIEW_STORAGE_KEY, currentView);
+
+    if (gridPanel) gridPanel.hidden = currentView !== "grid";
+    if (tablePanel) tablePanel.hidden = currentView !== "table";
+
+    viewOptions.forEach((opt) => {
+      const selected = opt.getAttribute("data-view-option") === currentView;
+      opt.setAttribute("aria-checked", String(selected));
+      const check = opt.querySelector("[data-view-check]");
+      if (check) check.classList.toggle("hidden", !selected);
+    });
+
+    applySearch();
+  };
+
+  if (viewTrigger && viewPanelMenu) {
+    viewTrigger.addEventListener("click", (event) => {
+      event.stopPropagation();
+      setMenuOpen(viewPanelMenu.hidden);
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!viewPanelMenu.hidden && viewMenu && !viewMenu.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    });
+  }
+
+  viewOptions.forEach((opt) => {
+    opt.addEventListener("click", () => {
+      applyView(opt.getAttribute("data-view-option"));
+      setMenuOpen(false);
+    });
+  });
+
+  // --- 2. Pesquisa pelo nome do card (local quando cabe em 1 página; servidor quando paginado) ---
+  const serverSearch = workspace.dataset.serverSearch === "true";
+  const searchForm = workspace.querySelector("[data-search-form]");
+  const searchInput = workspace.querySelector("[data-card-search]");
+  const countEl = workspace.querySelector("[data-cards-count]");
+  const emptySearchEl = workspace.querySelector("[data-search-empty]");
+  const gridItems = gridPanel ? Array.from(gridPanel.querySelectorAll("[data-card-item]")) : [];
+  const tableItems = tablePanel ? Array.from(tablePanel.querySelectorAll("[data-card-item]")) : [];
+
+  function applySearch() {
+    if (serverSearch) {
+      const hasItems = gridItems.length > 0;
+      if (emptySearchEl) emptySearchEl.hidden = hasItems;
+      if (gridPanel) gridPanel.hidden = !hasItems || currentView !== "grid";
+      if (tablePanel) tablePanel.hidden = !hasItems || currentView !== "table";
+      return;
+    }
+
+    const query = normalizeText(searchInput ? searchInput.value : "");
+    let visibleCount = 0;
+
+    gridItems.forEach((item) => {
+      const matches = !query || normalizeText(item.dataset.cardTitle).includes(query);
+      item.hidden = !matches;
+      if (matches) visibleCount += 1;
+    });
+
+    tableItems.forEach((item) => {
+      const matches = !query || normalizeText(item.dataset.cardTitle).includes(query);
+      item.hidden = !matches;
+    });
+
+    const hasMatches = visibleCount > 0;
+    if (emptySearchEl) emptySearchEl.hidden = hasMatches;
+    if (gridPanel) gridPanel.hidden = !hasMatches || currentView !== "grid";
+    if (tablePanel) tablePanel.hidden = !hasMatches || currentView !== "table";
+
+    if (countEl) {
+      if (query) {
+        countEl.textContent =
+          visibleCount === 1 ? "1 card encontrado" : `${visibleCount} cards encontrados`;
+      } else {
+        const total = gridItems.length;
+        countEl.textContent = total === 1 ? "1 card" : `${total} cards`;
+      }
+    }
+  }
+
+  if (searchInput) {
+    if (serverSearch && searchForm) {
+      let debounceTimer = null;
+      searchInput.addEventListener("input", () => {
+        window.clearTimeout(debounceTimer);
+        debounceTimer = window.setTimeout(() => {
+          searchForm.requestSubmit();
+        }, 350);
+      });
+    } else {
+      searchInput.addEventListener("input", applySearch);
+      if (searchForm) {
+        searchForm.addEventListener("submit", (event) => {
+          event.preventDefault();
+          applySearch();
+        });
+      }
+    }
+  }
+
+  // Preserva um texto digitado na busca local caso o usuário clique no botão A-Z / Z-A.
+  const sortToggle = workspace.querySelector("[data-sort-toggle]");
+  if (sortToggle && searchInput) {
+    sortToggle.addEventListener("click", (event) => {
+      const currentQuery = searchInput.value.trim();
+      const targetUrl = new URL(sortToggle.href, window.location.origin);
+      if (currentQuery) {
+        targetUrl.searchParams.set("q", currentQuery);
+      } else {
+        targetUrl.searchParams.delete("q");
+      }
+      if (targetUrl.toString() !== sortToggle.href) {
+        event.preventDefault();
+        window.location.href = targetUrl.toString();
+      }
+    });
+  }
+
+  applyView(currentView);
+
+  // --- 3. Modal de visualização (ícone de olho) ---
+  const previewModal = document.querySelector("[data-preview-modal]");
+  const previewCard = previewModal ? previewModal.querySelector("[data-preview-card]") : null;
+  const previewTitle = previewModal ? previewModal.querySelector("[data-preview-card-title]") : null;
+  const previewFaceLabel = previewModal ? previewModal.querySelector("[data-preview-card-face]") : null;
+  const previewFront = previewModal ? previewModal.querySelector("[data-preview-card-front]") : null;
+  const previewBack = previewModal ? previewModal.querySelector("[data-preview-card-back]") : null;
+
+  const renderPreviewFace = (face) => {
+    if (!previewCard) return;
+    const isBack = face === "back";
+    previewCard.dataset.face = face;
+    previewCard.setAttribute("aria-pressed", String(isBack));
+    previewCard.style.backgroundColor = isBack
+      ? previewCard.dataset.backColor
+      : previewCard.dataset.frontColor;
+    previewCard.dataset.dark = isBack
+      ? previewCard.dataset.backDark
+      : previewCard.dataset.frontDark;
+
+    if (previewFront) previewFront.hidden = isBack;
+    if (previewBack) previewBack.hidden = !isBack;
+    if (previewFaceLabel) previewFaceLabel.textContent = isBack ? "Verso" : "Frente";
+  };
+
+  if (previewCard) {
+    const togglePreviewFace = () => {
+      renderPreviewFace(previewCard.dataset.face === "back" ? "front" : "back");
+    };
+    previewCard.addEventListener("click", togglePreviewFace);
+    previewCard.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        togglePreviewFace();
+      }
+    });
+  }
+
+  const openPreviewFromElement = (trigger) => {
+    if (!previewModal || !previewCard) return;
+    previewCard.dataset.frontColor = trigger.dataset.frontColor;
+    previewCard.dataset.backColor = trigger.dataset.backColor;
+    previewCard.dataset.frontDark = trigger.dataset.frontDark;
+    previewCard.dataset.backDark = trigger.dataset.backDark;
+    previewCard.dataset.bordered = trigger.dataset.bordered;
+    previewCard.style.borderRadius = `${trigger.dataset.radius}px`;
+
+    if (previewTitle) previewTitle.textContent = trigger.dataset.title;
+    if (previewFront) previewFront.textContent = trigger.dataset.front;
+    if (previewBack) previewBack.textContent = trigger.dataset.back;
+
+    renderPreviewFace("front");
+    previewModal.hidden = false;
+    previewCard.focus();
+  };
+
+  document.querySelectorAll("[data-preview-trigger]").forEach((trigger) => {
+    trigger.addEventListener("click", () => openPreviewFromElement(trigger));
+    if (trigger.tagName !== "BUTTON" && trigger.tagName !== "A") {
+      trigger.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openPreviewFromElement(trigger);
+        }
+      });
+    }
+  });
+
+  // --- 4. Modal de confirmação de exclusão (ícone de lixeira) ---
+  const deleteModal = document.querySelector("[data-delete-modal]");
+  const deleteForm = deleteModal ? deleteModal.querySelector("[data-delete-form]") : null;
+  const deleteName = deleteModal ? deleteModal.querySelector("[data-delete-modal-name]") : null;
+
+  document.querySelectorAll("[data-delete-trigger]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!deleteModal || !deleteForm) return;
+      deleteForm.action = btn.dataset.deleteUrl;
+      if (deleteName) deleteName.textContent = btn.dataset.deleteTitle;
+      deleteModal.hidden = false;
+    });
+  });
+
+  // Fechamento unificado de modais (botão X/Cancelar, clique no fundo ou tecla Escape).
+  const closeModals = () => {
+    if (previewModal) previewModal.hidden = true;
+    if (deleteModal) deleteModal.hidden = true;
+  };
+
+  [previewModal, deleteModal].filter(Boolean).forEach((modal) => {
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) closeModals();
+    });
+    modal.querySelectorAll("[data-modal-close]").forEach((btn) => {
+      btn.addEventListener("click", closeModals);
+    });
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      setMenuOpen(false);
+      closeModals();
+    }
+  });
+});
