@@ -1,16 +1,16 @@
-{# Página inicial no padrão visual Editorial Paper & Ink, pronta para receber as rotas de autenticação e pastas. #}
+{# Home do usuário autenticado no padrão Editorial Paper & Ink. #}
 {% extends "base.html" %}
 
-{% block title %}Flash Recall{% endblock %}
+{% block title %}Flash Recall - Início{% endblock %}
 
 {% block content %}
 <section class="border-b border-hairline pb-10">
-  <p class="editorial-label">Caderno de revisão ativa</p>
+  <p class="editorial-label">Área de estudo</p>
   <h1 class="mt-3 font-display text-4xl font-semibold tracking-tight text-ink md:text-5xl">
-    Flash Recall
+    Olá, {{ current_user.name }}
   </h1>
   <p class="mt-4 max-w-xl text-base leading-relaxed text-ink-muted">
-    Organize fichas de estudo em categorias e subpastas e revise no seu ritmo, sem ruído visual.
+    Suas categorias, subpastas e flashcards vão aparecer aqui.
   </p>
 </section>
 
@@ -35,7 +35,7 @@
       </p>
     </div>
     <div class="mt-8 flex items-center gap-3 border-t border-hairline pt-4">
-      <span class="editorial-label">Base visual ativa</span>
+      <span class="editorial-label">Modo de estudo em breve</span>
     </div>
   </article>
 </section>

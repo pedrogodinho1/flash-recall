@@ -40,8 +40,13 @@ def _handle_unauthorized():
     if wants_json:
         return jsonify({"error": "Autenticação obrigatória."}), 401
 
+    next_path = request.full_path.rstrip("?")
+    # Ao acessar a raiz "/" sem login, redireciona direto sem banner redundante nem ?next=/.
+    if next_path == "/":
+        return redirect(url_for("auth.login"))
+
     flash(login_manager.login_message, login_manager.login_message_category)
-    return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
+    return redirect(url_for("auth.login", next=next_path))
 
 
 # O SQLite ignora chaves estrangeiras (e ON DELETE CASCADE/SET NULL) por padrão;

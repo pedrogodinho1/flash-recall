@@ -1,6 +1,7 @@
 import os
 
 from flask import Flask, flash, jsonify, redirect, request, url_for
+from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 
 from app.config import Config
@@ -44,6 +45,6 @@ def create_app(config_overrides: dict | None = None) -> Flask:
         if wants_json:
             return jsonify({"error": "Token CSRF ausente ou inválido."}), 400
         flash("Sessão expirada ou formulário inválido. Tente novamente.", "error")
-        return redirect(url_for("main.index"))
+        return redirect(url_for("main.index") if current_user.is_authenticated else url_for("auth.login"))
 
     return app

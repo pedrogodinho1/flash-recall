@@ -14,25 +14,124 @@
 </head>
 <body class="flex min-h-screen flex-col bg-paper font-sans text-ink antialiased">
   <header class="border-b border-hairline">
-    <div class="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
-      <a href="{{ url_for('main.index') }}" class="group flex flex-col">
-        <span class="editorial-label">Flashcard Web App</span>
-        <span class="font-display text-2xl font-semibold tracking-tight text-ink group-hover:underline group-hover:underline-offset-4">
-          Flash Recall
-        </span>
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
+      <a href="{{ url_for('main.index') }}" class="flex items-center" aria-label="Flash Recall - Início">
+        <img
+          src="{{ url_for('static', filename='img/logo.png') }}"
+          alt="Flash Recall"
+          class="h-10 w-auto sm:h-11"
+        >
       </a>
 
-      {# Área reservada para links de navegação e sessão (preenchida com o sistema de login no passo 3). #}
       <nav aria-label="Navegação principal" class="flex items-center gap-6">
-        {% block nav %}{% endblock %}
+        <a
+          href="{{ url_for('main.index') }}"
+          class="text-sm font-medium text-ink transition-colors duration-150 hover:underline hover:underline-offset-4"
+        >
+          Início
+        </a>
+
+        {% if current_user.is_authenticated %}
+          <div class="relative" data-account-menu>
+            <button
+              type="button"
+              data-account-menu-trigger
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="account-submenu"
+              class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-ink transition-colors duration-150 hover:underline hover:underline-offset-4"
+            >
+              <span>Conta</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                data-account-menu-chevron
+                aria-hidden="true"
+                class="h-3.5 w-3.5 text-ink-muted transition-transform duration-150"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+
+            <div
+              id="account-submenu"
+              role="menu"
+              aria-label="Opções da conta"
+              data-account-menu-panel
+              hidden
+              class="paper-card absolute right-0 z-20 mt-2.5 w-56 border-hairline-strong/80 py-1.5"
+            >
+              <div class="border-b border-hairline px-3.5 py-2">
+                <p class="truncate text-xs font-medium text-ink">{{ current_user.name }}</p>
+                <p class="truncate text-[11px] text-ink-muted">{{ current_user.email }}</p>
+              </div>
+              <div class="py-1">
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="block w-full cursor-pointer px-3.5 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-subtle"
+                >
+                  Visualizar perfil
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="block w-full cursor-pointer px-3.5 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-subtle"
+                >
+                  Informações da conta
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="block w-full cursor-pointer px-3.5 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-subtle"
+                >
+                  Gerenciar conta
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {# Logout via POST com token CSRF para impedir encerramento forçado por links externos. #}
+          <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-secondary px-3.5 py-1.5 text-xs uppercase tracking-[0.12em]">
+              Sair
+            </button>
+          </form>
+        {% else %}
+          {% if request.endpoint == 'auth.register' %}
+            <a href="{{ url_for('auth.login') }}" class="btn-secondary px-4 py-1.5 text-sm">
+              Entrar
+            </a>
+          {% elif request.endpoint == 'auth.login' %}
+            <a href="{{ url_for('auth.register') }}" class="btn-secondary px-4 py-1.5 text-sm">
+              Criar Conta
+            </a>
+          {% else %}
+            <a
+              href="{{ url_for('auth.login') }}"
+              class="text-sm font-medium text-ink transition-colors duration-150 hover:underline hover:underline-offset-4"
+            >
+              Entrar
+            </a>
+            <a href="{{ url_for('auth.register') }}" class="btn-secondary px-4 py-1.5 text-sm">
+              Criar Conta
+            </a>
+          {% endif %}
+        {% endif %}
       </nav>
     </div>
   </header>
 
-  <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+  <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 py-8 sm:py-10">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <div class="mb-8 space-y-3" role="status" aria-live="polite">
+        <div class="mb-6 space-y-3" role="status" aria-live="polite">
           {% for category, message in messages %}
             {% if category == 'error' %}
               {% set flash_style = 'border-danger/60 text-danger' %}
@@ -53,12 +152,14 @@
   </main>
 
   <footer class="border-t border-hairline">
-    <div class="mx-auto flex max-w-5xl flex-col gap-2 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-      <span class="editorial-label">The Active Recall Platform</span>
-      <span class="editorial-label">Memorize &bull; Recall &bull; Retain</span>
+    <div class="mx-auto flex max-w-5xl items-center justify-center px-6 py-5 text-center">
+      <span class="editorial-label">&copy; Flash Recall &bull; A Plataforma de Recordação Ativa</span>
     </div>
   </footer>
 
+  {% if current_user.is_authenticated %}
+    <script src="{{ url_for('static', filename='js/account-menu.js') }}" defer></script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>
