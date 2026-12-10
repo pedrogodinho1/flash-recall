@@ -153,7 +153,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
   applyView(currentView);
 
-  // --- 3. Modal de visualização (ícone de olho) ---
+  // --- 3. Modal de visualização (ícone de olho e clique no card) ---
+  const previewDataEl = document.getElementById("cards-preview-data");
+  let cardsPreviewMap = {};
+  if (previewDataEl) {
+    try {
+      cardsPreviewMap = JSON.parse(previewDataEl.textContent || "{}");
+    } catch {
+      cardsPreviewMap = {};
+    }
+  }
+
   const previewModal = document.querySelector("[data-preview-modal]");
   const previewCard = previewModal ? previewModal.querySelector("[data-preview-card]") : null;
   const previewTitle = previewModal ? previewModal.querySelector("[data-preview-card-title]") : null;
@@ -192,17 +202,20 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const openPreviewFromElement = (trigger) => {
-    if (!previewModal || !previewCard) return;
-    previewCard.dataset.frontColor = trigger.dataset.frontColor;
-    previewCard.dataset.backColor = trigger.dataset.backColor;
-    previewCard.dataset.frontDark = trigger.dataset.frontDark;
-    previewCard.dataset.backDark = trigger.dataset.backDark;
-    previewCard.dataset.bordered = trigger.dataset.bordered;
-    previewCard.style.borderRadius = `${trigger.dataset.radius}px`;
+    const cardId = trigger.dataset.previewCardId;
+    const cardData = cardId ? cardsPreviewMap[cardId] : null;
+    if (!previewModal || !previewCard || !cardData) return;
 
-    if (previewTitle) previewTitle.textContent = trigger.dataset.title;
-    if (previewFront) previewFront.textContent = trigger.dataset.front;
-    if (previewBack) previewBack.textContent = trigger.dataset.back;
+    previewCard.dataset.frontColor = cardData.frontColor;
+    previewCard.dataset.backColor = cardData.backColor;
+    previewCard.dataset.frontDark = String(Boolean(cardData.frontDark));
+    previewCard.dataset.backDark = String(Boolean(cardData.backDark));
+    previewCard.dataset.bordered = String(Boolean(cardData.bordered));
+    previewCard.style.borderRadius = `${Number(cardData.radius) || 0}px`;
+
+    if (previewTitle) previewTitle.textContent = cardData.title;
+    if (previewFront) previewFront.textContent = cardData.front;
+    if (previewBack) previewBack.textContent = cardData.back;
 
     renderPreviewFace("front");
     previewModal.hidden = false;

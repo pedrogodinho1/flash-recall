@@ -175,7 +175,6 @@
     <div data-view-panel="grid" class="grid gap-6 md:grid-cols-2">
       {% for card in flashcards %}
         {% set front_dark = card.front_color|is_dark_color %}
-        {% set back_dark = card.back_color|is_dark_color %}
         <div
           data-card-item
           data-card-title="{{ card.title }}"
@@ -185,16 +184,9 @@
             role="button"
             tabindex="0"
             data-preview-trigger
-            data-title="{{ card.title }}"
-            data-front="{{ card.front }}"
-            data-back="{{ card.back }}"
-            data-front-color="{{ card.front_color }}"
-            data-back-color="{{ card.back_color }}"
-            data-front-dark="{{ 'true' if front_dark else 'false' }}"
-            data-back-dark="{{ 'true' if back_dark else 'false' }}"
+            data-preview-card-id="{{ card.id }}"
             data-dark="{{ 'true' if front_dark else 'false' }}"
             data-bordered="{{ 'true' if card.has_border else 'false' }}"
-            data-radius="{{ card.border_radius }}"
             style="background-color: {{ card.front_color }}; border-radius: {{ card.border_radius }}px;"
             class="card-surface flex min-h-[220px] min-w-0 cursor-pointer flex-col justify-between overflow-hidden p-6 select-none"
           >
@@ -225,15 +217,7 @@
             <button
               type="button"
               data-preview-trigger
-              data-title="{{ card.title }}"
-              data-front="{{ card.front }}"
-              data-back="{{ card.back }}"
-              data-front-color="{{ card.front_color }}"
-              data-back-color="{{ card.back_color }}"
-              data-front-dark="{{ 'true' if front_dark else 'false' }}"
-              data-back-dark="{{ 'true' if back_dark else 'false' }}"
-              data-bordered="{{ 'true' if card.has_border else 'false' }}"
-              data-radius="{{ card.border_radius }}"
+              data-preview-card-id="{{ card.id }}"
               aria-label="Visualizar {{ card.title }}"
               class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
             >
@@ -279,8 +263,6 @@
         </thead>
         <tbody class="divide-y divide-hairline">
           {% for card in flashcards %}
-            {% set front_dark = card.front_color|is_dark_color %}
-            {% set back_dark = card.back_color|is_dark_color %}
             {% set display_title = (card.title[:42] ~ '...') if card.title|length > 42 else card.title %}
             <tr
               data-card-item
@@ -297,15 +279,7 @@
                 <button
                   type="button"
                   data-preview-trigger
-                  data-title="{{ card.title }}"
-                  data-front="{{ card.front }}"
-                  data-back="{{ card.back }}"
-                  data-front-color="{{ card.front_color }}"
-                  data-back-color="{{ card.back_color }}"
-                  data-front-dark="{{ 'true' if front_dark else 'false' }}"
-                  data-back-dark="{{ 'true' if back_dark else 'false' }}"
-                  data-bordered="{{ 'true' if card.has_border else 'false' }}"
-                  data-radius="{{ card.border_radius }}"
+                  data-preview-card-id="{{ card.id }}"
                   aria-label="Visualizar {{ card.title }}"
                   title="Visualizar"
                   class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
@@ -485,6 +459,8 @@
 
 {% block scripts %}
   {% if pagination.has_any_cards %}
+    {# Bloco JSON não executável (compatível com CSP script-src 'self') para evitar dados duplicados no HTML. #}
+    <script id="cards-preview-data" type="application/json">{{ cards_preview_data|tojson }}</script>
     <script src="{{ url_for('static', filename='js/home-cards.js') }}" defer></script>
   {% endif %}
 {% endblock %}

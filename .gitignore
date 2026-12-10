@@ -7,5 +7,3 @@ node_modules/
 app/static/css/output.css
 instance/
 *.db
-
-node_modules/

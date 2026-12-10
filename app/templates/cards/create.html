@@ -3,6 +3,70 @@
 
 {% block title %}Flash Recall - {{ 'Editar Flashcard' if is_edit else 'Criar Flashcard' }}{% endblock %}
 
+{# Macro compartilhada pelos seletores de cor da frente e do verso. #}
+{% macro color_picker(target_id, field_name, label_text, current_color, preset_colors) %}
+  <div class="mt-4" data-color-picker="{{ target_id }}">
+    <input type="hidden" name="{{ field_name }}" value="{{ current_color }}" data-color-value>
+
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-medium text-ink-muted">{{ label_text }}</span>
+      <span data-color-readout class="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+        {{ current_color }}
+      </span>
+    </div>
+
+    <div class="mt-2.5 flex flex-wrap items-center gap-2.5">
+      {% for hex_code, color_name in preset_colors %}
+        <button
+          type="button"
+          data-swatch-hex="{{ hex_code }}"
+          aria-label="Cor {{ color_name }} ({{ hex_code }})"
+          aria-pressed="false"
+          style="background-color: {{ hex_code }}; color: {{ '#F6F2E9' if hex_code|is_dark_color else '#232220' }};"
+          class="color-swatch"
+        >
+          <svg data-swatch-check xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden h-3.5 w-3.5"><path d="M20 6 9 17l-5-5"/></svg>
+        </button>
+      {% endfor %}
+
+      <button
+        type="button"
+        data-hex-trigger
+        aria-label="Inserir cor hexadecimal personalizada ({{ label_text }})"
+        aria-pressed="false"
+        title="Cor hexadecimal personalizada"
+        class="color-swatch color-swatch-custom bg-card font-mono text-xs font-semibold text-ink-muted"
+      >
+        #
+      </button>
+    </div>
+
+    <div data-hex-panel hidden class="paper-card mt-3 p-3">
+      <div class="flex items-center gap-2.5">
+        <input
+          type="color"
+          data-hex-native
+          value="{{ current_color }}"
+          aria-label="Selecionar {{ label_text|lower }} na paleta"
+          class="h-8 w-10 shrink-0 cursor-pointer rounded-sm border border-hairline bg-transparent p-0.5"
+        >
+        <input
+          type="text"
+          data-hex-input
+          value="{{ current_color }}"
+          maxlength="7"
+          placeholder="#FAF7F0"
+          aria-label="Código hexadecimal ({{ label_text|lower }})"
+          class="paper-input font-mono text-xs uppercase"
+        >
+      </div>
+      <p data-hex-feedback class="mt-1.5 text-[11px] text-ink-muted">
+        Digite um hex (#RRGGBB) ou escolha na paleta.
+      </p>
+    </div>
+  </div>
+{% endmacro %}
+
 {% block content %}
 <section class="mx-auto w-full max-w-5xl">
   <header class="text-center">
@@ -53,7 +117,6 @@
 
     {# Cards retangulares na horizontal com frente à esquerda e verso à direita. #}
     <div class="mt-9 grid gap-8 lg:grid-cols-2">
-      {# Coluna da Frente #}
       <div class="flex flex-col">
         <p class="editorial-label mb-3 text-center text-ink">
           Frente (Pergunta)
@@ -91,70 +154,9 @@
           </div>
         </div>
 
-        {# Seletor de cores posicionado fora do card, com paleta fixa + bolinha para hex. #}
-        <div class="mt-4" data-color-picker="front-card-preview">
-          <input type="hidden" name="front_color" value="{{ form_data.front_color }}" data-color-value>
-
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-ink-muted">Cor da frente</span>
-            <span data-color-readout class="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-              {{ form_data.front_color }}
-            </span>
-          </div>
-
-          <div class="mt-2.5 flex flex-wrap items-center gap-2.5">
-            {% for hex_code, color_name in preset_colors %}
-              <button
-                type="button"
-                data-swatch-hex="{{ hex_code }}"
-                aria-label="Cor {{ color_name }} ({{ hex_code }})"
-                aria-pressed="false"
-                style="background-color: {{ hex_code }}; color: {{ '#F6F2E9' if hex_code|is_dark_color else '#232220' }};"
-                class="color-swatch"
-              >
-                <svg data-swatch-check xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden h-3.5 w-3.5"><path d="M20 6 9 17l-5-5"/></svg>
-              </button>
-            {% endfor %}
-
-            <button
-              type="button"
-              data-hex-trigger
-              aria-label="Inserir cor hexadecimal personalizada para a frente"
-              aria-pressed="false"
-              title="Cor hexadecimal personalizada"
-              class="color-swatch color-swatch-custom bg-card font-mono text-xs font-semibold text-ink-muted"
-            >
-              #
-            </button>
-          </div>
-
-          <div data-hex-panel hidden class="paper-card mt-3 p-3">
-            <div class="flex items-center gap-2.5">
-              <input
-                type="color"
-                data-hex-native
-                value="{{ form_data.front_color }}"
-                aria-label="Selecionar cor da frente na paleta"
-                class="h-8 w-10 shrink-0 cursor-pointer rounded-sm border border-hairline bg-transparent p-0.5"
-              >
-              <input
-                type="text"
-                data-hex-input
-                value="{{ form_data.front_color }}"
-                maxlength="7"
-                placeholder="#FAF7F0"
-                aria-label="Código hexadecimal da cor da frente"
-                class="paper-input font-mono text-xs uppercase"
-              >
-            </div>
-            <p data-hex-feedback class="mt-1.5 text-[11px] text-ink-muted">
-              Digite um hex (#RRGGBB) ou escolha na paleta.
-            </p>
-          </div>
-        </div>
+        {{ color_picker("front-card-preview", "front_color", "Cor da frente", form_data.front_color, preset_colors) }}
       </div>
 
-      {# Coluna do Verso #}
       <div class="flex flex-col">
         <p class="editorial-label mb-3 text-center text-ink">
           Verso (Resposta)
@@ -192,67 +194,7 @@
           </div>
         </div>
 
-        {# Seletor de cores do verso posicionado fora do card. #}
-        <div class="mt-4" data-color-picker="back-card-preview">
-          <input type="hidden" name="back_color" value="{{ form_data.back_color }}" data-color-value>
-
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-ink-muted">Cor do verso</span>
-            <span data-color-readout class="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-              {{ form_data.back_color }}
-            </span>
-          </div>
-
-          <div class="mt-2.5 flex flex-wrap items-center gap-2.5">
-            {% for hex_code, color_name in preset_colors %}
-              <button
-                type="button"
-                data-swatch-hex="{{ hex_code }}"
-                aria-label="Cor {{ color_name }} ({{ hex_code }})"
-                aria-pressed="false"
-                style="background-color: {{ hex_code }}; color: {{ '#F6F2E9' if hex_code|is_dark_color else '#232220' }};"
-                class="color-swatch"
-              >
-                <svg data-swatch-check xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden h-3.5 w-3.5"><path d="M20 6 9 17l-5-5"/></svg>
-              </button>
-            {% endfor %}
-
-            <button
-              type="button"
-              data-hex-trigger
-              aria-label="Inserir cor hexadecimal personalizada para o verso"
-              aria-pressed="false"
-              title="Cor hexadecimal personalizada"
-              class="color-swatch color-swatch-custom bg-card font-mono text-xs font-semibold text-ink-muted"
-            >
-              #
-            </button>
-          </div>
-
-          <div data-hex-panel hidden class="paper-card mt-3 p-3">
-            <div class="flex items-center gap-2.5">
-              <input
-                type="color"
-                data-hex-native
-                value="{{ form_data.back_color }}"
-                aria-label="Selecionar cor do verso na paleta"
-                class="h-8 w-10 shrink-0 cursor-pointer rounded-sm border border-hairline bg-transparent p-0.5"
-              >
-              <input
-                type="text"
-                data-hex-input
-                value="{{ form_data.back_color }}"
-                maxlength="7"
-                placeholder="#FAF7F0"
-                aria-label="Código hexadecimal da cor do verso"
-                class="paper-input font-mono text-xs uppercase"
-              >
-            </div>
-            <p data-hex-feedback class="mt-1.5 text-[11px] text-ink-muted">
-              Digite um hex (#RRGGBB) ou escolha na paleta.
-            </p>
-          </div>
-        </div>
+        {{ color_picker("back-card-preview", "back_color", "Cor do verso", form_data.back_color, preset_colors) }}
       </div>
     </div>
 

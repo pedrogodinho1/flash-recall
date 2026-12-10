@@ -1,7 +1,18 @@
 from datetime import datetime, timezone
 
 from flask_login import UserMixin
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, true
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -144,6 +155,19 @@ class Flashcard(db.Model):
 
     user: Mapped["User"] = relationship("User", back_populates="flashcards")
     folder: Mapped["Folder | None"] = relationship("Folder", back_populates="flashcards")
+
+    __table_args__ = (
+        # Garante unicidade case-insensitive do título por usuário diretamente no banco.
+        Index("uq_flashcards_user_title_lower", "user_id", func.lower(title), unique=True),
+        CheckConstraint(
+            "border_radius >= 0 AND border_radius <= 16",
+            name="ck_flashcards_border_radius_range",
+        ),
+        CheckConstraint(
+            "length(front_color) = 7 AND length(back_color) = 7",
+            name="ck_flashcards_color_length",
+        ),
+    )
 
     def __repr__(self) -> str:
         return f"<Flashcard id={self.id}>"

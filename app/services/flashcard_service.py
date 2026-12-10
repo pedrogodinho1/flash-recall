@@ -3,8 +3,10 @@ import math
 import re
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
+from app.http_utils import as_str, escape_like
 from app.models import Flashcard, Folder
 
 DEFAULT_CARD_COLOR = "#FAF7F0"
@@ -23,9 +25,11 @@ PRESET_CARD_COLORS: tuple[tuple[str, str], ...] = (
 _HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 MAX_TITLE_LENGTH = 70
 MAX_CONTENT_LENGTH = 200
+MAX_SEARCH_LENGTH = 100
 MIN_BORDER_RADIUS = 0
 MAX_BORDER_RADIUS = 16
 DEFAULT_BORDER_RADIUS = 2
+VALID_SORT_ORDERS = {"recent", "asc", "desc"}
 
 
 class FlashcardError(Exception):
@@ -38,9 +42,18 @@ class FlashcardError(Exception):
         self.field = field
 
 
-def normalize_hex_color(value: str | None, field: str) -> str:
+def normalize_hex_color(value, field: str) -> str:
     """Valida estritamente formato #RRGGBB para evitar valores CSS inválidos."""
-    raw = (value or "").strip()
+    if value is None:
+        return DEFAULT_CARD_COLOR
+    if not isinstance(value, str):
+        raise FlashcardError(
+            "Informe uma cor hexadecimal válida no formato #RRGGBB.",
+            status_code=400,
+            field=field,
+        )
+
+    raw = value.strip()
     if not raw:
         return DEFAULT_CARD_COLOR
 
@@ -58,7 +71,7 @@ def normalize_hex_color(value: str | None, field: str) -> str:
 
 def is_dark_color(hex_color: str | None) -> bool:
     """Calcula luminância perceptual para escolher tinta clara em fundos escuros."""
-    if not hex_color or not _HEX_COLOR_RE.match(hex_color):
+    if not isinstance(hex_color, str) or not _HEX_COLOR_RE.match(hex_color):
         return False
     r = int(hex_color[1:3], 16)
     g = int(hex_color[3:5], 16)
@@ -71,6 +84,13 @@ def normalize_border_radius(value) -> int:
     """Garante que o arredondamento fique dentro do limite permitido (0px a 16px)."""
     if value is None or value == "":
         return DEFAULT_BORDER_RADIUS
+    # Rejeita bool explicitamente porque em Python isinstance(True, int) é True.
+    if isinstance(value, bool):
+        raise FlashcardError(
+            f"O arredondamento deve ser um número entre {MIN_BORDER_RADIUS} e {MAX_BORDER_RADIUS}px.",
+            status_code=400,
+            field="border_radius",
+        )
     try:
         parsed = int(value)
     except (TypeError, ValueError) as exc:
@@ -90,16 +110,16 @@ def normalize_border_radius(value) -> int:
 
 
 def _validate_card_fields(
-    title: str,
-    front: str,
-    back: str,
-    front_color: str | None,
-    back_color: str | None,
-    border_radius: int | str | None,
+    title,
+    front,
+    back,
+    front_color,
+    back_color,
+    border_radius,
 ) -> tuple[str, str, str, str, str, int]:
-    clean_title = (title or "").strip()
-    clean_front = (front or "").strip()
-    clean_back = (back or "").strip()
+    clean_title = as_str(title).strip()
+    clean_front = as_str(front).strip()
+    clean_back = as_str(back).strip()
 
     if not clean_title or len(clean_title) > MAX_TITLE_LENGTH:
         raise FlashcardError(
@@ -161,13 +181,13 @@ def _ensure_unique_title(
 
 def create_flashcard(
     user_id: int,
-    title: str,
-    front: str,
-    back: str,
-    front_color: str | None = None,
-    back_color: str | None = None,
+    title,
+    front,
+    back,
+    front_color=None,
+    back_color=None,
     has_border: bool = True,
-    border_radius: int | str | None = DEFAULT_BORDER_RADIUS,
+    border_radius=DEFAULT_BORDER_RADIUS,
     folder_id: int | None = None,
 ) -> Flashcard:
     (
@@ -200,20 +220,29 @@ def create_flashcard(
         folder_id=folder_id,
     )
     db.session.add(card)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError as exc:
+        # Trata condição de corrida caso dois cards com o mesmo nome sejam enviados juntos.
+        db.session.rollback()
+        raise FlashcardError(
+            "Você já possui um card com esse nome.",
+            status_code=409,
+            field="title",
+        ) from exc
     return card
 
 
 def update_flashcard(
     user_id: int,
     card_id: int,
-    title: str,
-    front: str,
-    back: str,
-    front_color: str | None = None,
-    back_color: str | None = None,
+    title,
+    front,
+    back,
+    front_color=None,
+    back_color=None,
     has_border: bool = True,
-    border_radius: int | str | None = DEFAULT_BORDER_RADIUS,
+    border_radius=DEFAULT_BORDER_RADIUS,
 ) -> Flashcard:
     card = get_user_flashcard(user_id, card_id)
     (
@@ -234,7 +263,15 @@ def update_flashcard(
     card.back_color = clean_back_color
     card.has_border = bool(has_border)
     card.border_radius = clean_radius
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError as exc:
+        db.session.rollback()
+        raise FlashcardError(
+            "Você já possui um card com esse nome.",
+            status_code=409,
+            field="title",
+        ) from exc
     return card
 
 
@@ -279,19 +316,6 @@ class FlashcardPage:
         return pages
 
 
-def list_user_flashcards(user_id: int) -> list[Flashcard]:
-    return list(
-        db.session.scalars(
-            select(Flashcard)
-            .where(Flashcard.user_id == user_id)
-            .order_by(Flashcard.created_at.desc(), Flashcard.id.desc())
-        ).all()
-    )
-
-
-VALID_SORT_ORDERS = {"recent", "asc", "desc"}
-
-
 def paginate_user_flashcards(
     user_id: int,
     page: int = 1,
@@ -300,7 +324,7 @@ def paginate_user_flashcards(
     sort: str = "recent",
 ) -> FlashcardPage:
     """Retorna uma página de flashcards do usuário (limite padrão: 20 por página)."""
-    clean_search = (search or "").strip()
+    clean_search = as_str(search).strip()[:MAX_SEARCH_LENGTH]
     clean_sort = sort if sort in VALID_SORT_ORDERS else "recent"
 
     # Verifica se o usuário possui ao menos um card antes de aplicar o filtro de busca.
@@ -309,7 +333,8 @@ def paginate_user_flashcards(
 
     filters = [Flashcard.user_id == user_id]
     if clean_search:
-        filters.append(Flashcard.title.ilike(f"%{clean_search}%"))
+        # Escapa curingas LIKE (% e _) para pesquisar literalmente o texto digitado.
+        filters.append(Flashcard.title.ilike(f"%{escape_like(clean_search)}%", escape="\\"))
 
     if clean_sort == "asc":
         order_clauses = (func.lower(Flashcard.title).asc(), Flashcard.id.asc())

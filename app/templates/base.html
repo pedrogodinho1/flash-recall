@@ -13,24 +13,33 @@
   {% block head %}{% endblock %}
 </head>
 <body class="flex min-h-screen flex-col bg-paper font-sans text-ink antialiased">
-  <header class="border-b border-hairline">
-    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
-      <a href="{{ url_for('main.index') }}" class="flex items-center" aria-label="Flash Recall - Início">
-        <img
-          src="{{ url_for('static', filename='img/logo.png') }}"
-          alt="Flash Recall"
-          class="h-10 w-auto sm:h-11"
-        >
-      </a>
+  <header class="sticky top-0 z-20 border-b border-hairline bg-paper">
+    <div class="{% if current_user.is_authenticated %}flex w-full items-center justify-between gap-4 px-4 py-3.5 sm:px-6{% else %}mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4{% endif %}">
+      <div class="flex items-center gap-3">
+        {% if current_user.is_authenticated %}
+          <button
+            type="button"
+            data-sidebar-toggle
+            aria-controls="app-sidebar"
+            aria-expanded="true"
+            aria-label="Abrir ou fechar menu lateral"
+            title="Menu"
+            class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-sm border border-hairline text-ink transition-colors duration-150 hover:border-ink hover:bg-subtle"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-menu h-5 w-5"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg>
+          </button>
+        {% endif %}
 
-      <nav aria-label="Navegação principal" class="flex items-center gap-6">
-        <a
-          href="{{ url_for('main.index') }}"
-          class="text-sm font-medium text-ink transition-colors duration-150 hover:underline hover:underline-offset-4"
-        >
-          Início
+        <a href="{{ url_for('main.index') }}" class="flex items-center" aria-label="Flash Recall - Início">
+          <img
+            src="{{ url_for('static', filename='img/logo.png') }}"
+            alt="Flash Recall"
+            class="h-10 w-auto sm:h-11"
+          >
         </a>
+      </div>
 
+      <nav aria-label="Navegação principal" class="flex items-center gap-5">
         {% if current_user.is_authenticated %}
           <div class="relative" data-account-menu>
             <button
@@ -64,7 +73,7 @@
               aria-label="Opções da conta"
               data-account-menu-panel
               hidden
-              class="paper-card absolute right-0 z-20 mt-2.5 w-56 border-hairline-strong/80 py-1.5"
+              class="paper-card absolute right-0 z-30 mt-2.5 w-56 border-hairline-strong/80 py-1.5"
             >
               <div class="border-b border-hairline px-3.5 py-2">
                 <p class="truncate text-xs font-medium text-ink">{{ current_user.name }}</p>
@@ -95,14 +104,6 @@
               </div>
             </div>
           </div>
-
-          {# Logout via POST com token CSRF para impedir encerramento forçado por links externos. #}
-          <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn-secondary px-3.5 py-1.5 text-xs uppercase tracking-[0.12em]">
-              Sair
-            </button>
-          </form>
         {% else %}
           {% if request.endpoint == 'auth.register' %}
             <a href="{{ url_for('auth.login') }}" class="btn-secondary px-4 py-1.5 text-sm">
@@ -128,49 +129,118 @@
     </div>
   </header>
 
-  <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 py-8 sm:py-10">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <div data-flash-stack class="mb-6 space-y-3" role="status" aria-live="polite">
-          {% for category, message in messages %}
-            {% if category == 'error' %}
-              {% set flash_style = 'border-danger/60 text-danger' %}
-            {% elif category == 'success' %}
-              {% set flash_style = 'border-success/60 text-success' %}
-            {% else %}
-              {% set flash_style = 'border-hairline-strong text-ink-muted' %}
-            {% endif %}
-            <div
-              data-flash-alert
-              data-auto-dismiss="10000"
-              class="flash-alert flex items-center justify-between gap-4 rounded-sm border bg-card px-4 py-3 text-sm {{ flash_style }}"
-            >
-              <span>{{ message }}</span>
+  <div class="flex flex-1">
+    {% if current_user.is_authenticated %}
+      <div
+        data-sidebar-backdrop
+        hidden
+        class="fixed inset-0 z-20 bg-ink/35 lg:hidden"
+      ></div>
+
+      <aside
+        id="app-sidebar"
+        data-sidebar
+        data-open="true"
+        aria-label="Menu lateral"
+        class="app-sidebar flex flex-col justify-between"
+      >
+        <div class="flex h-full w-64 flex-col justify-between">
+          <div class="flex-1 overflow-y-auto px-3 py-5">
+            <div class="mb-4 flex items-center justify-between border-b border-hairline-strong/40 pb-3 lg:hidden">
+              <span class="editorial-label px-2 text-ink">Menu</span>
               <button
                 type="button"
-                data-flash-close
-                aria-label="Fechar aviso"
-                class="shrink-0 cursor-pointer opacity-70 transition-opacity duration-150 hover:opacity-100"
+                data-sidebar-toggle
+                aria-label="Fechar menu lateral"
+                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm text-ink transition-colors duration-150 hover:bg-sidebar-hover"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-x h-4 w-4"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
               </button>
             </div>
-          {% endfor %}
+
+            <p class="editorial-label mb-2 px-3">Navegação</p>
+            <nav aria-label="Menu lateral" class="space-y-1">
+              <a
+                href="{{ url_for('main.index') }}"
+                class="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium transition-colors duration-150 {% if request.endpoint == 'main.index' %}bg-ink text-paper{% else %}text-ink hover:bg-sidebar-hover{% endif %}"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-house h-4 w-4 shrink-0"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                <span>Início</span>
+              </a>
+            </nav>
+
+            <div class="my-5 border-t border-hairline-strong/40"></div>
+
+            <p class="editorial-label mb-2 px-3">Pastas</p>
+            <p class="px-3 py-1.5 text-xs leading-relaxed text-ink-muted">
+              Suas categorias e subpastas vão aparecer aqui.
+            </p>
+          </div>
+
+          {# Logout via POST com token CSRF fixado na base do menu lateral. #}
+          <div class="border-t border-hairline-strong/40 p-3">
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button
+                type="submit"
+                class="flex w-full cursor-pointer items-center gap-3 rounded-sm border border-hairline-strong/70 bg-paper/60 px-3.5 py-2.5 text-sm font-medium text-ink transition-colors duration-150 hover:border-danger hover:bg-danger/10 hover:text-danger"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-log-out h-4 w-4 shrink-0"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>
+                <span>Sair</span>
+              </button>
+            </form>
+          </div>
         </div>
-      {% endif %}
-    {% endwith %}
+      </aside>
+    {% endif %}
 
-    {% block content %}{% endblock %}
-  </main>
+    <div class="flex min-w-0 flex-1 flex-col">
+      <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 py-8 sm:py-10">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div data-flash-stack class="mb-6 space-y-3" role="status" aria-live="polite">
+              {% for category, message in messages %}
+                {% if category == 'error' %}
+                  {% set flash_style = 'border-danger/60 text-danger' %}
+                {% elif category == 'success' %}
+                  {% set flash_style = 'border-success/60 text-success' %}
+                {% else %}
+                  {% set flash_style = 'border-hairline-strong text-ink-muted' %}
+                {% endif %}
+                <div
+                  data-flash-alert
+                  data-auto-dismiss="10000"
+                  class="flash-alert flex items-center justify-between gap-4 rounded-sm border bg-card px-4 py-3 text-sm {{ flash_style }}"
+                >
+                  <span>{{ message }}</span>
+                  <button
+                    type="button"
+                    data-flash-close
+                    aria-label="Fechar aviso"
+                    class="shrink-0 cursor-pointer opacity-70 transition-opacity duration-150 hover:opacity-100"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-x h-4 w-4"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                  </button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
 
-  <footer class="border-t border-hairline">
-    <div class="mx-auto flex max-w-5xl items-center justify-center px-6 py-5 text-center">
-      <span class="editorial-label">&copy; Flash Recall &bull; A Plataforma de Recordação Ativa</span>
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="border-t border-hairline">
+        <div class="mx-auto flex max-w-5xl items-center justify-center px-6 py-5 text-center">
+          <span class="editorial-label">&copy; Flash Recall &bull; A Plataforma de Recordação Ativa</span>
+        </div>
+      </footer>
     </div>
-  </footer>
+  </div>
 
   <script src="{{ url_for('static', filename='js/flash-alerts.js') }}" defer></script>
   {% if current_user.is_authenticated %}
+    <script src="{{ url_for('static', filename='js/sidebar.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/account-menu.js') }}" defer></script>
   {% endif %}
   {% block scripts %}{% endblock %}

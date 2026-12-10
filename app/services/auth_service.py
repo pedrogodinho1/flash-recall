@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
+from app.http_utils import as_str
 from app.models import User
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -30,19 +31,19 @@ class AuthError(Exception):
         self.field = field
 
 
-def normalize_email(email: str) -> str:
-    return (email or "").strip().lower()
+def normalize_email(email) -> str:
+    return as_str(email).strip().lower()
 
 
 def validate_registration_data(
-    name: str,
-    email: str,
-    password: str,
-    password_confirm: str | None = None,
+    name,
+    email,
+    password,
+    password_confirm=None,
 ) -> tuple[str, str]:
-    clean_name = (name or "").strip()
+    clean_name = as_str(name).strip()
     normalized_email = normalize_email(email)
-    raw_password = password or ""
+    raw_password = as_str(password)
 
     if len(clean_name) < MIN_NAME_LENGTH or len(clean_name) > MAX_NAME_LENGTH:
         raise AuthError(
@@ -61,17 +62,17 @@ def validate_registration_data(
             field="password",
         )
 
-    if password_confirm is not None and raw_password != password_confirm:
+    if password_confirm is not None and raw_password != as_str(password_confirm):
         raise AuthError("As senhas não conferem.", status_code=400, field="password_confirm")
 
     return clean_name, normalized_email
 
 
 def register_user(
-    name: str,
-    email: str,
-    password: str,
-    password_confirm: str | None = None,
+    name,
+    email,
+    password,
+    password_confirm=None,
 ) -> User:
     clean_name, normalized_email = validate_registration_data(
         name=name,
@@ -86,7 +87,7 @@ def register_user(
         raise AuthError("Este e-mail já está cadastrado.", status_code=409, field="email")
 
     user = User(name=clean_name, email=normalized_email)
-    user.set_password(password)
+    user.set_password(as_str(password))
     db.session.add(user)
 
     try:
@@ -99,9 +100,9 @@ def register_user(
     return user
 
 
-def authenticate_user(email: str, password: str) -> User:
+def authenticate_user(email, password) -> User:
     normalized_email = normalize_email(email)
-    raw_password = password or ""
+    raw_password = as_str(password)
 
     if not normalized_email or not raw_password:
         raise AuthError("Informe e-mail e senha.", status_code=400)
@@ -119,7 +120,7 @@ def authenticate_user(email: str, password: str) -> User:
 
 def is_safe_redirect_url(target: str | None, host_url: str) -> bool:
     """Impede Open Redirect validando que o destino pertence ao mesmo host da aplicação."""
-    if not target or "\\" in target:
+    if not isinstance(target, str) or not target or "\\" in target:
         return False
 
     ref_url = urlparse(host_url)

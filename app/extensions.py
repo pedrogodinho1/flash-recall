@@ -6,6 +6,8 @@ from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
+from app.http_utils import wants_json
+
 # Instâncias sem app vinculado evitam imports circulares entre fábrica, modelos e rotas.
 db = SQLAlchemy()
 migrate = Migrate()
@@ -33,11 +35,7 @@ def _load_user(user_id: str):
 @login_manager.unauthorized_handler
 def _handle_unauthorized():
     # Clientes JSON (fetch/API) recebem 401 em vez de redirecionamento HTML para o login.
-    wants_json = (
-        request.is_json
-        or request.accept_mimetypes.best == "application/json"
-    )
-    if wants_json:
+    if wants_json():
         return jsonify({"error": "Autenticação obrigatória."}), 401
 
     next_path = request.full_path.rstrip("?")
@@ -49,11 +47,16 @@ def _handle_unauthorized():
     return redirect(url_for("auth.login", next=next_path))
 
 
-# O SQLite ignora chaves estrangeiras (e ON DELETE CASCADE/SET NULL) por padrão;
-# este listener ativa PRAGMA foreign_keys em toda conexão SQLite aberta pelo SQLAlchemy.
+# Configura integridade e concorrência em toda conexão SQLite aberta pelo SQLAlchemy:
+# - foreign_keys=ON garante CASCADE/SET NULL;
+# - busy_timeout=5000 e journal_mode=WAL reduzem erros de lock sob acessos simultâneos.
 @event.listens_for(Engine, "connect")
-def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
+def _configure_sqlite_connection(dbapi_connection, _connection_record):
     if dbapi_connection.__class__.__module__.startswith("sqlite3"):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=5000")
+        db_name = cursor.execute("PRAGMA database_list").fetchone()
+        if db_name and db_name[2]:
+            cursor.execute("PRAGMA journal_mode=WAL")
         cursor.close()

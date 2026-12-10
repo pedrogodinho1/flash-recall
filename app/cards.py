@@ -1,6 +1,7 @@
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from app.http_utils import as_str, get_payload, parse_bool, wants_json
 from app.services.flashcard_service import (
     DEFAULT_BORDER_RADIUS,
     DEFAULT_CARD_COLOR,
@@ -20,25 +21,23 @@ from app.services.flashcard_service import (
 cards_bp = Blueprint("cards", __name__, url_prefix="/cards")
 
 
-def _wants_json() -> bool:
-    return (
-        request.is_json
-        or request.accept_mimetypes.best == "application/json"
-    )
-
-
-def _get_payload() -> dict:
-    if request.is_json:
-        data = request.get_json(silent=True)
-        return data if isinstance(data, dict) else {}
-    return request.form.to_dict()
-
-
 def _parse_border_flag(payload: dict) -> bool:
     # Em formulários HTML, checkbox desmarcada não é enviada no POST (ausência = False).
     if request.is_json:
-        return bool(payload.get("has_border", True))
+        return parse_bool(payload.get("has_border"), default=True)
     return "has_border" in payload
+
+
+def _extract_card_form(payload: dict) -> dict:
+    return {
+        "title": as_str(payload.get("title", "")),
+        "front": as_str(payload.get("front", "")),
+        "back": as_str(payload.get("back", "")),
+        "front_color": payload.get("front_color") if payload.get("front_color") is not None else DEFAULT_CARD_COLOR,
+        "back_color": payload.get("back_color") if payload.get("back_color") is not None else DEFAULT_CARD_COLOR,
+        "has_border": _parse_border_flag(payload),
+        "border_radius": payload.get("border_radius", DEFAULT_BORDER_RADIUS),
+    }
 
 
 def _editor_context(mode: str, action_url: str) -> dict:
@@ -51,6 +50,21 @@ def _editor_context(mode: str, action_url: str) -> dict:
         "max_title_length": MAX_TITLE_LENGTH,
         "max_content_length": MAX_CONTENT_LENGTH,
     }
+
+
+def _render_editor_error(err: FlashcardError, form_data: dict, ctx: dict):
+    if wants_json():
+        return jsonify({"error": err.message, "field": err.field}), err.status_code
+    return (
+        render_template(
+            "cards/create.html",
+            error=err.message,
+            error_field=err.field,
+            form_data=form_data,
+            **ctx,
+        ),
+        err.status_code,
+    )
 
 
 @cards_bp.route("/new", methods=["GET", "POST"])
@@ -70,43 +84,14 @@ def create():
     if request.method == "GET":
         return render_template("cards/create.html", form_data=default_form, **ctx)
 
-    payload = _get_payload()
-    form_data = {
-        "title": payload.get("title", ""),
-        "front": payload.get("front", ""),
-        "back": payload.get("back", ""),
-        "front_color": payload.get("front_color") or DEFAULT_CARD_COLOR,
-        "back_color": payload.get("back_color") or DEFAULT_CARD_COLOR,
-        "has_border": _parse_border_flag(payload),
-        "border_radius": payload.get("border_radius", DEFAULT_BORDER_RADIUS),
-    }
+    form_data = _extract_card_form(get_payload())
 
     try:
-        card = create_flashcard(
-            user_id=current_user.id,
-            title=form_data["title"],
-            front=form_data["front"],
-            back=form_data["back"],
-            front_color=form_data["front_color"],
-            back_color=form_data["back_color"],
-            has_border=form_data["has_border"],
-            border_radius=form_data["border_radius"],
-        )
+        card = create_flashcard(user_id=current_user.id, **form_data)
     except FlashcardError as err:
-        if _wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        return (
-            render_template(
-                "cards/create.html",
-                error=err.message,
-                error_field=err.field,
-                form_data=form_data,
-                **ctx,
-            ),
-            err.status_code,
-        )
+        return _render_editor_error(err, form_data, ctx)
 
-    if _wants_json():
+    if wants_json():
         return jsonify({"flashcard": serialize_flashcard(card)}), 201
 
     flash("Flashcard criado com sucesso.", "success")
@@ -119,7 +104,7 @@ def edit(card_id: int):
     try:
         card = get_user_flashcard(current_user.id, card_id)
     except FlashcardError as err:
-        if _wants_json():
+        if wants_json():
             return jsonify({"error": err.message}), err.status_code
         flash(err.message, "error")
         return redirect(url_for("main.index"))
@@ -138,44 +123,14 @@ def edit(card_id: int):
         }
         return render_template("cards/create.html", form_data=form_data, **ctx)
 
-    payload = _get_payload()
-    form_data = {
-        "title": payload.get("title", ""),
-        "front": payload.get("front", ""),
-        "back": payload.get("back", ""),
-        "front_color": payload.get("front_color") or DEFAULT_CARD_COLOR,
-        "back_color": payload.get("back_color") or DEFAULT_CARD_COLOR,
-        "has_border": _parse_border_flag(payload),
-        "border_radius": payload.get("border_radius", DEFAULT_BORDER_RADIUS),
-    }
+    form_data = _extract_card_form(get_payload())
 
     try:
-        updated = update_flashcard(
-            user_id=current_user.id,
-            card_id=card.id,
-            title=form_data["title"],
-            front=form_data["front"],
-            back=form_data["back"],
-            front_color=form_data["front_color"],
-            back_color=form_data["back_color"],
-            has_border=form_data["has_border"],
-            border_radius=form_data["border_radius"],
-        )
+        updated = update_flashcard(user_id=current_user.id, card_id=card.id, **form_data)
     except FlashcardError as err:
-        if _wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        return (
-            render_template(
-                "cards/create.html",
-                error=err.message,
-                error_field=err.field,
-                form_data=form_data,
-                **ctx,
-            ),
-            err.status_code,
-        )
+        return _render_editor_error(err, form_data, ctx)
 
-    if _wants_json():
+    if wants_json():
         return jsonify({"flashcard": serialize_flashcard(updated)}), 200
 
     flash("Flashcard atualizado com sucesso.", "success")
@@ -189,12 +144,12 @@ def delete(card_id: int):
     try:
         delete_flashcard(current_user.id, card_id)
     except FlashcardError as err:
-        if _wants_json():
+        if wants_json():
             return jsonify({"error": err.message}), err.status_code
         flash(err.message, "error")
         return redirect(url_for("main.index"))
 
-    if _wants_json():
+    if wants_json():
         return jsonify({"status": "ok"}), 200
 
     flash("Flashcard excluído com sucesso.", "info")

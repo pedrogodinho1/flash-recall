@@ -11,6 +11,8 @@
   --bg-paper: #F6F2E9;
   --bg-card: #FAF7F0;
   --bg-subtle: #EDE7DA;
+  --bg-sidebar: #E8E0D0;
+  --bg-sidebar-hover: #DED4C1;
   --ink-primary: #232220;
   --ink-secondary: #5C5852;
   --border-hairline: #C9C2B6;
@@ -25,6 +27,8 @@
   --color-paper: #F6F2E9;
   --color-card: #FAF7F0;
   --color-subtle: #EDE7DA;
+  --color-sidebar: #E8E0D0;
+  --color-sidebar-hover: #DED4C1;
   --color-ink: #232220;
   --color-ink-hover: #3A3835;
   --color-ink-muted: #5C5852;
@@ -365,5 +369,48 @@
 
   .card-surface[data-dark="true"] .limit-counter.is-over-limit {
     color: #F2B8B5;
+  }
+
+  /* Menu lateral recolhível: drawer em telas menores e coluna fixa recolhível em desktop. */
+  .app-sidebar {
+    background-color: var(--bg-sidebar);
+    border-right: 1px solid var(--border-hairline);
+    transition: transform 200ms ease-out, width 200ms ease-out;
+  }
+
+  @media (max-width: 1023px) {
+    .app-sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 30;
+      width: 16rem;
+      transform: translateX(-100%);
+    }
+
+    .app-sidebar[data-open="true"] {
+      transform: translateX(0);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .app-sidebar {
+      position: sticky;
+      top: 4.625rem;
+      height: calc(100vh - 4.625rem);
+      flex-shrink: 0;
+      width: 16rem;
+      overflow: hidden;
+    }
+
+    .app-sidebar[data-open="false"] {
+      width: 0;
+      border-right-width: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-sidebar {
+      transition: none;
+    }
   }
 }

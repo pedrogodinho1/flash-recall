@@ -1,4 +1,4 @@
-// Controla a seleção de cores (paleta fixa + bolinha de hex personalizado) na criação de flashcards.
+// Controla cores (paleta + hex), borda e arredondamento na criação e edição de flashcards.
 document.addEventListener("DOMContentLoaded", () => {
   const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
@@ -104,7 +104,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-      if (hexInput) {
+    if (hexInput) {
       hexInput.addEventListener("input", () => {
         const valid = normalizeHex(hexInput.value);
         if (valid) {
