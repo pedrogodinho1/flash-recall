@@ -21,7 +21,7 @@
         <div>
           <div class="mb-2 flex items-center justify-between gap-2">
             <label for="name" class="editorial-label block text-ink">
-              Nome
+              Nome de usuário
             </label>
             <span data-limit-counter="name" class="limit-counter font-mono text-[11px] text-ink-muted">
               {{ (form_data.name|length) if form_data and form_data.name else 0 }}/{{ max_name_length }}
@@ -35,8 +35,8 @@
             required
             minlength="2"
             data-max-length="{{ max_name_length }}"
-            autocomplete="name"
-            placeholder="Seu nome"
+            autocomplete="username"
+            placeholder="Seu nome de usuário"
             class="paper-input {% if error_field == 'name' %}border-danger{% endif %}"
           >
           <p data-limit-warning="name" role="alert" hidden class="limit-warning mt-1.5">

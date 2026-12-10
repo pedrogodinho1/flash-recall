@@ -1,22 +1,30 @@
 {# Home do usuário autenticado no padrão Editorial Paper & Ink. #}
 {% extends "base.html" %}
 
-{% block title %}Flash Recall - Início{% endblock %}
+{% block title %}Flash Recall - {{ active_folder.name if active_folder else 'Início' }}{% endblock %}
 
 {% block content %}
+{% set active_folder_id = active_folder.id if active_folder else None %}
 <section class="border-b border-hairline pb-8">
   <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
     <div>
-      <h1 class="font-display text-4xl font-semibold tracking-tight text-ink md:text-5xl">
-        Olá, {{ current_user.name }}
-      </h1>
-      <p class="mt-3 max-w-xl text-base leading-relaxed text-ink-muted">
-        Por onde você quer começar hoje?
-      </p>
+      {% if active_folder %}
+        <p class="editorial-label mb-2">Pasta</p>
+        <h1 class="font-display text-4xl font-semibold tracking-tight text-ink md:text-5xl">
+          {{ active_folder.name }}
+        </h1>
+      {% else %}
+        <h1 class="font-display text-4xl font-semibold tracking-tight text-ink md:text-5xl">
+          Olá, {{ current_user.name }}
+        </h1>
+        <p class="mt-3 max-w-xl text-base leading-relaxed text-ink-muted">
+          Por onde você quer começar hoje?
+        </p>
+      {% endif %}
     </div>
 
     {% if pagination.has_any_cards %}
-      <a href="{{ url_for('cards.create') }}" class="btn-primary self-start sm:self-auto">
+      <a href="{{ url_for('cards.create', folder=active_folder_id) }}" class="btn-primary self-start sm:self-auto">
         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-plus h-4 w-4"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
         <span>Criar flashcard</span>
       </a>
@@ -27,9 +35,13 @@
 {% if not pagination.has_any_cards %}
   <section class="flex flex-1 flex-col items-center justify-center py-20 text-center">
     <p class="text-base text-ink-muted">
-      Parece que você não tem nenhum card no momento.
+      {% if active_folder %}
+        Parece que você não tem nenhum card nesta pasta no momento.
+      {% else %}
+        Parece que você não tem nenhum card no momento.
+      {% endif %}
     </p>
-    <a href="{{ url_for('cards.create') }}" class="btn-primary mt-6 px-5 py-2.5">
+    <a href="{{ url_for('cards.create', folder=active_folder_id) }}" class="btn-primary mt-6 px-5 py-2.5">
       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-plus h-4 w-4"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
       <span>Criar flashcard</span>
     </a>
@@ -48,6 +60,9 @@
         data-search-form
         class="relative flex-1"
       >
+        {% if active_folder_id %}
+          <input type="hidden" name="folder" value="{{ active_folder_id }}">
+        {% endif %}
         {% if sort_order in ('asc', 'desc') %}
           <input type="hidden" name="sort" value="{{ sort_order }}">
         {% endif %}
@@ -79,7 +94,7 @@
 
       {% set next_sort = 'desc' if sort_order == 'asc' else 'asc' %}
       <a
-        href="{{ url_for('main.index', q=search_query or None, sort=next_sort) }}"
+        href="{{ url_for('main.index', folder=active_folder_id, q=search_query or None, sort=next_sort) }}"
         data-sort-toggle
         data-next-sort="{{ next_sort }}"
         aria-label="{{ 'Ordenar de Z a A' if sort_order == 'asc' else 'Ordenar de A a Z' }}"
@@ -165,7 +180,7 @@
         Nenhum card encontrado com esse nome.
       </p>
       {% if search_query %}
-        <a href="{{ url_for('main.index') }}" class="btn-secondary mt-4 px-4 py-1.5 text-xs uppercase tracking-[0.14em]">
+        <a href="{{ url_for('main.index', folder=active_folder_id) }}" class="btn-secondary mt-4 px-4 py-1.5 text-xs uppercase tracking-[0.14em]">
           Limpar pesquisa
         </a>
       {% endif %}
@@ -327,7 +342,7 @@
       >
         {% if pagination.has_prev %}
           <a
-            href="{{ url_for('main.index', page=pagination.page - 1, q=search_query or None, sort=active_sort) }}"
+            href="{{ url_for('main.index', folder=active_folder_id, page=pagination.page - 1, q=search_query or None, sort=active_sort) }}"
             class="btn-secondary px-3.5 py-1.5 text-xs uppercase tracking-[0.14em]"
           >
             Anterior
@@ -350,7 +365,7 @@
             </span>
           {% else %}
             <a
-              href="{{ url_for('main.index', page=num, q=search_query or None, sort=active_sort) }}"
+              href="{{ url_for('main.index', folder=active_folder_id, page=num, q=search_query or None, sort=active_sort) }}"
               class="inline-flex min-w-8 items-center justify-center rounded-sm border border-hairline bg-card px-2.5 py-1.5 text-xs font-medium text-ink transition-colors duration-150 hover:border-ink hover:bg-subtle"
             >
               {{ num }}
@@ -360,7 +375,7 @@
 
         {% if pagination.has_next %}
           <a
-            href="{{ url_for('main.index', page=pagination.page + 1, q=search_query or None, sort=active_sort) }}"
+            href="{{ url_for('main.index', folder=active_folder_id, page=pagination.page + 1, q=search_query or None, sort=active_sort) }}"
             class="btn-secondary px-3.5 py-1.5 text-xs uppercase tracking-[0.14em]"
           >
             Próxima

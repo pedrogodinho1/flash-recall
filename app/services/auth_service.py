@@ -47,7 +47,7 @@ def validate_registration_data(
 
     if len(clean_name) < MIN_NAME_LENGTH or len(clean_name) > MAX_NAME_LENGTH:
         raise AuthError(
-            f"O nome deve ter entre {MIN_NAME_LENGTH} e {MAX_NAME_LENGTH} caracteres.",
+            f"O nome de usuário deve ter entre {MIN_NAME_LENGTH} e {MAX_NAME_LENGTH} caracteres.",
             status_code=400,
             field="name",
         )
@@ -97,6 +97,10 @@ def register_user(
         db.session.rollback()
         raise AuthError("Este e-mail já está cadastrado.", status_code=409, field="email") from exc
 
+    # Cria a pasta padrão 'Principal' assim que o usuário se cadastra.
+    from app.services.folder_service import ensure_default_folder
+
+    ensure_default_folder(user.id)
     return user
 
 

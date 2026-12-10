@@ -7,7 +7,8 @@ from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.http_utils import as_str, escape_like
-from app.models import Flashcard, Folder
+from app.models import Flashcard
+from app.services.folder_service import FolderError, ensure_default_folder, get_user_folder
 
 DEFAULT_CARD_COLOR = "#FAF7F0"
 CARDS_PER_PAGE = 20
@@ -179,6 +180,16 @@ def _ensure_unique_title(
         )
 
 
+def _resolve_folder_id(user_id: int, folder_id: int | None) -> int:
+    """Garante que todo card fique vinculado a uma pasta do usuário (padrão: 'Principal')."""
+    if folder_id is None:
+        return ensure_default_folder(user_id).id
+    try:
+        return get_user_folder(user_id, folder_id).id
+    except FolderError as exc:
+        raise FlashcardError(exc.message, status_code=exc.status_code, field="folder_id") from exc
+
+
 def create_flashcard(
     user_id: int,
     title,
@@ -200,13 +211,7 @@ def create_flashcard(
     ) = _validate_card_fields(title, front, back, front_color, back_color, border_radius)
 
     _ensure_unique_title(user_id, clean_title)
-
-    if folder_id is not None:
-        folder = db.session.scalar(
-            select(Folder.id).where(Folder.id == folder_id, Folder.user_id == user_id)
-        )
-        if folder is None:
-            raise FlashcardError("Pasta não encontrada.", status_code=404, field="folder_id")
+    resolved_folder_id = _resolve_folder_id(user_id, folder_id)
 
     card = Flashcard(
         user_id=user_id,
@@ -217,7 +222,7 @@ def create_flashcard(
         back_color=clean_back_color,
         has_border=bool(has_border),
         border_radius=clean_radius,
-        folder_id=folder_id,
+        folder_id=resolved_folder_id,
     )
     db.session.add(card)
     try:
@@ -243,6 +248,7 @@ def update_flashcard(
     back_color=None,
     has_border: bool = True,
     border_radius=DEFAULT_BORDER_RADIUS,
+    folder_id: int | None = None,
 ) -> Flashcard:
     card = get_user_flashcard(user_id, card_id)
     (
@@ -255,6 +261,7 @@ def update_flashcard(
     ) = _validate_card_fields(title, front, back, front_color, back_color, border_radius)
 
     _ensure_unique_title(user_id, clean_title, exclude_card_id=card.id)
+    resolved_folder_id = _resolve_folder_id(user_id, folder_id)
 
     card.title = clean_title
     card.front = clean_front
@@ -263,6 +270,7 @@ def update_flashcard(
     card.back_color = clean_back_color
     card.has_border = bool(has_border)
     card.border_radius = clean_radius
+    card.folder_id = resolved_folder_id
     try:
         db.session.commit()
     except IntegrityError as exc:
@@ -322,16 +330,21 @@ def paginate_user_flashcards(
     per_page: int = CARDS_PER_PAGE,
     search: str | None = None,
     sort: str = "recent",
+    folder_id: int | None = None,
 ) -> FlashcardPage:
     """Retorna uma página de flashcards do usuário (limite padrão: 20 por página)."""
     clean_search = as_str(search).strip()[:MAX_SEARCH_LENGTH]
     clean_sort = sort if sort in VALID_SORT_ORDERS else "recent"
 
-    # Verifica se o usuário possui ao menos um card antes de aplicar o filtro de busca.
-    any_id = db.session.scalar(select(Flashcard.id).where(Flashcard.user_id == user_id).limit(1))
+    base_filters = [Flashcard.user_id == user_id]
+    if folder_id is not None:
+        base_filters.append(Flashcard.folder_id == folder_id)
+
+    # Verifica se existem cards neste escopo (todos ou pasta ativa) antes do filtro de busca.
+    any_id = db.session.scalar(select(Flashcard.id).where(*base_filters).limit(1))
     has_any_cards = any_id is not None
 
-    filters = [Flashcard.user_id == user_id]
+    filters = list(base_filters)
     if clean_search:
         # Escapa curingas LIKE (% e _) para pesquisar literalmente o texto digitado.
         filters.append(Flashcard.title.ilike(f"%{escape_like(clean_search)}%", escape="\\"))

@@ -55,15 +55,28 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     # Imports locais evitam dependência circular caso outros módulos importem de `app`.
     from app.auth import auth_bp
     from app.cards import cards_bp
+    from app.folders import folders_bp
     from app.routes import main_bp
     from app.services.flashcard_service import is_dark_color
+    from app.services.folder_service import MAX_FOLDER_NAME_LENGTH, list_user_folders
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(cards_bp)
+    app.register_blueprint(folders_bp)
 
     # Filtro Jinja para ajustar automaticamente a cor da tinta em cards com fundo escuro.
     app.jinja_env.filters["is_dark_color"] = is_dark_color
+
+    # Disponibiliza as pastas do usuário para o menu lateral em todas as páginas autenticadas.
+    @app.context_processor
+    def inject_sidebar_folders():
+        if current_user.is_authenticated:
+            return {
+                "sidebar_folders": list_user_folders(current_user.id),
+                "max_folder_name_length": MAX_FOLDER_NAME_LENGTH,
+            }
+        return {"sidebar_folders": [], "max_folder_name_length": MAX_FOLDER_NAME_LENGTH}
 
     @app.after_request
     def apply_security_headers(response):

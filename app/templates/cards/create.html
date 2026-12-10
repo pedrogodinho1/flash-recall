@@ -87,10 +87,10 @@
   <form method="post" action="{{ action_url }}" class="mt-8" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    {# Campo para nome do card posicionado no cabeçalho do formulário, à frente da legenda. #}
+    {# Campos de nome do card e seleção/criação rápida de pasta no cabeçalho do formulário. #}
     <div class="mx-auto max-w-2xl border-t border-hairline pt-5 pb-2">
-      <div class="grid items-center justify-center gap-x-3 gap-y-1.5 sm:grid-cols-[auto_minmax(0,28rem)]">
-        <label for="title" class="editorial-label shrink-0 text-ink">
+      <div class="grid items-center justify-center gap-x-3 gap-y-2 sm:grid-cols-[auto_minmax(0,28rem)]">
+        <label for="title" class="editorial-label shrink-0 text-ink sm:text-right">
           {{ 'Nome do card:' if is_edit else 'Adicione um card:' }}
         </label>
         <input
@@ -111,6 +111,60 @@
           <span data-limit-counter="title" class="limit-counter ml-auto font-mono text-[11px] text-ink-muted">
             {{ form_data.title|length }}/{{ max_title_length }}
           </span>
+        </div>
+
+        <label for="folder-search" class="editorial-label mt-1 shrink-0 text-ink sm:mt-0 sm:text-right">
+          Pasta:
+        </label>
+        {% set ns = namespace(selected_name='Principal') %}
+        {% for f in folders %}
+          {% if f.id|string == form_data.folder_id|string %}
+            {% set ns.selected_name = f.name %}
+          {% endif %}
+        {% endfor %}
+        <div
+          class="relative w-full"
+          data-folder-combobox
+          data-create-url="{{ url_for('folders.create') }}"
+        >
+          <input type="hidden" name="folder_id" value="{{ form_data.folder_id }}" data-folder-id>
+          <div class="relative">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-folder pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-muted"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+            <input
+              id="folder-search"
+              type="text"
+              value="{{ ns.selected_name }}"
+              autocomplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="folder-combobox-list"
+              data-folder-search
+              placeholder="Pesquisar ou criar pasta..."
+              class="paper-input pl-10 pr-8 {% if error_field == 'folder_id' %}border-danger{% endif %}"
+            >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+
+          <div
+            id="folder-combobox-list"
+            role="listbox"
+            data-folder-dropdown
+            hidden
+            class="paper-card absolute right-0 left-0 z-30 mt-1.5 max-h-56 overflow-y-auto border-hairline-strong py-1"
+          >
+            <div data-folder-options></div>
+            <button
+              type="button"
+              data-folder-create-option
+              hidden
+              class="flex w-full cursor-pointer items-center gap-2.5 border-t border-hairline px-3.5 py-2 text-left text-sm font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-plus h-4 w-4 shrink-0"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              <span data-folder-create-label class="truncate"></span>
+            </button>
+          </div>
+          <p data-folder-feedback role="alert" hidden class="mt-1.5 text-xs text-danger"></p>
         </div>
       </div>
     </div>
@@ -248,6 +302,8 @@
 {% endblock %}
 
 {% block scripts %}
+<script id="folders-combobox-data" type="application/json">{{ folders|tojson }}</script>
 <script src="{{ url_for('static', filename='js/card-editor.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/folder-combobox.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/char-limit.js') }}" defer></script>
 {% endblock %}

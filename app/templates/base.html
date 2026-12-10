@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}Flash Recall{% endblock %}</title>
   {# Restaura o tema salvo antes do CSS renderizar para evitar flash claro ao navegar no modo escuro. #}
   <script src="{{ url_for('static', filename='js/theme-init.js') }}"></script>
@@ -138,6 +139,7 @@
 
   <div class="flex flex-1">
     {% if current_user.is_authenticated %}
+      {% set current_folder_param = request.args.get('folder', '') %}
       <div
         data-sidebar-backdrop
         hidden
@@ -166,10 +168,10 @@
             </div>
 
             <p class="editorial-label mb-2 px-3">Navegação</p>
-            <nav aria-label="Menu lateral" class="space-y-1">
+            <nav aria-label="Menu principal" class="space-y-1">
               <a
                 href="{{ url_for('main.index') }}"
-                class="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium transition-colors duration-150 {% if request.endpoint == 'main.index' %}bg-ink text-paper{% else %}text-ink hover:bg-sidebar-hover{% endif %}"
+                class="flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm font-medium transition-colors duration-150 {% if request.endpoint == 'main.index' and not current_folder_param %}bg-ink text-paper{% else %}text-ink hover:bg-sidebar-hover{% endif %}"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-house h-4 w-4 shrink-0"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
                 <span>Início</span>
@@ -178,10 +180,57 @@
 
             <div class="my-5 border-t border-hairline-strong/40"></div>
 
-            <p class="editorial-label mb-2 px-3">Pastas</p>
-            <p class="px-3 py-1.5 text-xs leading-relaxed text-ink-muted">
-              Suas categorias e subpastas vão aparecer aqui.
-            </p>
+            <div class="mb-2 flex items-center justify-between px-3">
+              <p class="editorial-label">Pastas</p>
+              <button
+                type="button"
+                data-new-folder-trigger
+                aria-label="Criar nova pasta"
+                title="Criar pasta"
+                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-ink-muted transition-colors duration-150 hover:bg-sidebar-hover hover:text-ink"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-plus h-4 w-4"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              </button>
+            </div>
+
+            <nav aria-label="Pastas de estudo">
+              <ul data-sidebar-folder-list class="space-y-1">
+                {% for folder in sidebar_folders %}
+                  {% set is_active_folder = request.endpoint == 'main.index' and current_folder_param == (folder.id|string) %}
+                  <li>
+                    <div
+                      class="flex items-center justify-between gap-1 rounded-sm pr-1.5 transition-colors duration-150 {% if is_active_folder %}bg-ink text-paper{% else %}text-ink hover:bg-sidebar-hover{% endif %}"
+                    >
+                      <a
+                        href="{{ url_for('main.index', folder=folder.id) }}"
+                        style="padding-left: {{ 0.75 + (folder.depth * 0.85) }}rem;"
+                        class="flex min-w-0 flex-1 items-center gap-2.5 py-2 text-sm font-medium"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-folder h-4 w-4 shrink-0"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                        <span class="truncate">{{ folder.name }}</span>
+                      </a>
+
+                      <div class="flex shrink-0 items-center gap-1">
+                        <span class="font-mono text-[11px] opacity-65">{{ folder.card_count }}</span>
+                        <button
+                          type="button"
+                          data-folder-menu-trigger
+                          data-folder-id="{{ folder.id }}"
+                          aria-haspopup="menu"
+                          aria-expanded="false"
+                          aria-controls="folder-context-menu"
+                          aria-label="Opções da pasta {{ folder.name }}"
+                          title="Opções da pasta"
+                          class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm opacity-75 transition-opacity duration-150 hover:opacity-100"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-ellipsis h-3.5 w-3.5"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                {% endfor %}
+              </ul>
+            </nav>
           </div>
 
           {# Seletor de modo claro/escuro e logout via POST fixados na base do menu lateral. #}
@@ -216,6 +265,352 @@
           </div>
         </div>
       </aside>
+
+      {# Modal para criação rápida de pasta a partir do botão "+" do menu lateral. #}
+      <div
+        data-new-folder-modal
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-folder-modal-title"
+        hidden
+        class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+      >
+        <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+          <div class="flex items-center justify-between gap-3">
+            <h2 id="new-folder-modal-title" class="font-display text-2xl font-semibold text-ink">
+              Nova Pasta
+            </h2>
+            <button
+              type="button"
+              data-new-folder-close
+              aria-label="Fechar modal de nova pasta"
+              class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm border border-hairline text-ink transition-colors duration-150 hover:border-danger hover:bg-danger hover:text-paper"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-x h-4 w-4"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+
+          <form method="post" action="{{ url_for('folders.create') }}" class="mt-5 space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div>
+              <label for="new-folder-name" class="editorial-label mb-2 block text-ink">
+                Nome da pasta
+              </label>
+              <input
+                id="new-folder-name"
+                name="name"
+                type="text"
+                required
+                maxlength="{{ max_folder_name_length }}"
+                placeholder="Ex.: Biologia, Inglês, História..."
+                class="paper-input"
+              >
+            </div>
+
+            <div>
+              <label for="new-folder-parent" class="editorial-label mb-2 block text-ink">
+                Pasta pai (opcional)
+              </label>
+              <div class="relative" data-paper-select="new-folder-parent">
+                <input type="hidden" name="parent_id" value="" data-paper-select-value>
+                <button
+                  id="new-folder-parent"
+                  type="button"
+                  data-paper-select-trigger
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  class="paper-input flex cursor-pointer items-center justify-between gap-2 text-left"
+                >
+                  <span data-paper-select-label class="truncate">Nenhuma (pasta raiz)</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paper-select-chevron aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div
+                  role="listbox"
+                  data-paper-select-list
+                  hidden
+                  class="paper-card absolute right-0 left-0 z-50 mt-1.5 max-h-52 overflow-y-auto border-hairline-strong py-1"
+                ></div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-2">
+              <button type="button" data-new-folder-close class="btn-secondary px-4 py-2 text-sm">
+                Cancelar
+              </button>
+              <button type="submit" class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em]">
+                Criar pasta
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {# Menu flutuante de ações da pasta (fora do <aside> para não ser cortado pelo overflow). #}
+      <div
+        id="folder-context-menu"
+        role="menu"
+        aria-label="Ações da pasta"
+        data-folder-context-menu
+        hidden
+        class="paper-card fixed z-40 w-60 border-hairline-strong py-1.5"
+      >
+        <p data-folder-menu-name class="truncate border-b border-hairline px-3.5 py-1.5 text-xs font-medium text-ink"></p>
+
+        <div class="py-1">
+          <a
+            href="#"
+            role="menuitem"
+            data-folder-action-view
+            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-subtle"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-eye h-4 w-4 shrink-0 text-ink-muted"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Visualizar conteúdo</span>
+          </a>
+
+          <div data-folder-non-default-actions>
+            <button
+              type="button"
+              role="menuitem"
+              data-folder-action-rename
+              class="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-subtle"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-square-pen h-4 w-4 shrink-0 text-ink-muted"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
+              <span>Renomear</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              data-folder-action-move-sub
+              class="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-subtle"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-corner-right-down h-4 w-4 shrink-0 text-ink-muted"><path d="m10 15 5 5 5-5"/><path d="M4 4h7a4 4 0 0 1 4 4v12"/></svg>
+              <span>Mover para subpasta</span>
+            </button>
+
+            <form method="post" action="" data-folder-action-make-root-form hidden>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="parent_id" value="">
+              <button
+                type="submit"
+                role="menuitem"
+                class="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-subtle"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-corner-left-up h-4 w-4 shrink-0 text-ink-muted"><path d="M14 9 9 4 4 9"/><path d="M20 20h-7a4 4 0 0 1-4-4V4"/></svg>
+                <span>Tornar pasta independente</span>
+              </button>
+            </form>
+
+            <div class="my-1 border-t border-hairline"></div>
+
+            <button
+              type="button"
+              role="menuitem"
+              data-folder-action-delete
+              class="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm text-ink transition-colors duration-150 hover:bg-danger/10 hover:text-danger"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-trash h-4 w-4 shrink-0"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              <span>Excluir pasta</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {# Modal para renomear pasta. #}
+      <div
+        data-rename-folder-modal
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rename-folder-modal-title"
+        hidden
+        class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+      >
+        <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+          <h2 id="rename-folder-modal-title" class="font-display text-2xl font-semibold text-ink">
+            Renomear Pasta
+          </h2>
+          <form method="post" action="" data-rename-folder-form class="mt-5 space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+              <label for="rename-folder-input" class="editorial-label mb-2 block text-ink">
+                Novo nome
+              </label>
+              <input
+                id="rename-folder-input"
+                name="name"
+                type="text"
+                required
+                maxlength="{{ max_folder_name_length }}"
+                class="paper-input"
+              >
+            </div>
+            <div class="flex items-center justify-end gap-3 pt-2">
+              <button type="button" data-folder-modal-close class="btn-secondary px-4 py-2 text-sm">
+                Cancelar
+              </button>
+              <button type="submit" class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em]">
+                Salvar
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {# Modal para mover pasta como subpasta de outra. #}
+      <div
+        data-move-folder-modal
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="move-folder-modal-title"
+        hidden
+        class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+      >
+        <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+          <h2 id="move-folder-modal-title" class="font-display text-2xl font-semibold text-ink">
+            Mover para Subpasta
+          </h2>
+          <p class="mt-2 text-sm text-ink-muted">
+            Escolha em qual pasta deseja colocar <strong data-move-folder-name class="font-medium text-ink"></strong>:
+          </p>
+          <form method="post" action="" data-move-folder-form class="mt-5 space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+              <label for="move-folder-select" class="editorial-label mb-2 block text-ink">
+                Pasta de destino
+              </label>
+              <div class="relative" data-paper-select="move-folder-select">
+                <input type="hidden" name="parent_id" value="" data-paper-select-value>
+                <button
+                  id="move-folder-select"
+                  type="button"
+                  data-paper-select-trigger
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  class="paper-input flex cursor-pointer items-center justify-between gap-2 text-left"
+                >
+                  <span data-paper-select-label class="truncate"></span>
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paper-select-chevron aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div
+                  role="listbox"
+                  data-paper-select-list
+                  hidden
+                  class="paper-card absolute right-0 left-0 z-50 mt-1.5 max-h-52 overflow-y-auto border-hairline-strong py-1"
+                ></div>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-3 pt-2">
+              <button type="button" data-folder-modal-close class="btn-secondary px-4 py-2 text-sm">
+                Cancelar
+              </button>
+              <button type="submit" class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em]">
+                Mover
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {# Modal para confirmar exclusão de pasta (com escolha entre mover ou excluir os flashcards). #}
+      <div
+        data-delete-folder-modal
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-folder-modal-title"
+        hidden
+        class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+      >
+        <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+          <h2 id="delete-folder-modal-title" class="font-display text-2xl font-semibold text-ink">
+            Excluir Pasta
+          </h2>
+
+          <form method="post" action="" data-delete-folder-form class="mt-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <p data-delete-folder-empty-msg class="text-sm leading-relaxed text-ink-muted">
+              Tem certeza que deseja excluir <strong data-delete-folder-name class="font-medium text-ink"></strong>? Essa ação não pode ser desfeita.
+            </p>
+
+            <div data-delete-folder-cards-section hidden class="space-y-4">
+              <p class="text-sm leading-relaxed text-ink-muted">
+                A pasta <strong data-delete-folder-name-with-cards class="font-medium text-ink"></strong> possui
+                <strong data-delete-folder-card-count class="font-medium text-ink"></strong>. O que você gostaria de fazer com eles?
+              </p>
+
+              <fieldset class="space-y-3">
+                <legend class="sr-only">Destino dos flashcards da pasta</legend>
+
+                <div class="rounded-sm border border-hairline bg-paper/60 p-3.5 transition-colors duration-150 hover:border-hairline-strong">
+                  <label class="flex cursor-pointer items-start gap-2.5">
+                    <input
+                      type="radio"
+                      name="card_action"
+                      value="move"
+                      checked
+                      data-delete-card-action
+                      class="mt-0.5 h-4 w-4 accent-ink"
+                    >
+                    <span class="text-sm font-medium text-ink">Mover os flashcards para outra pasta</span>
+                  </label>
+
+                  <div data-delete-target-wrapper class="mt-3 pl-6">
+                    <label for="delete-target-folder" class="editorial-label mb-1.5 block">
+                      Pasta de destino
+                    </label>
+                    <div class="relative" data-paper-select="delete-target-folder">
+                      <input type="hidden" name="target_folder_id" value="" data-paper-select-value>
+                      <button
+                        id="delete-target-folder"
+                        type="button"
+                        data-paper-select-trigger
+                        aria-haspopup="listbox"
+                        aria-expanded="false"
+                        class="paper-input flex cursor-pointer items-center justify-between gap-2 text-left"
+                      >
+                        <span data-paper-select-label class="truncate"></span>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paper-select-chevron aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150"><path d="m6 9 6 6 6-6"/></svg>
+                      </button>
+                      <div
+                        role="listbox"
+                        data-paper-select-list
+                        hidden
+                        class="paper-card absolute right-0 left-0 z-50 mt-1.5 max-h-52 overflow-y-auto border-hairline-strong py-1"
+                      ></div>
+                    </div>
+                  </div>
+                </div>
+
+                <label class="block cursor-pointer rounded-sm border border-hairline bg-paper/60 p-3.5 transition-colors duration-150 hover:border-danger/60">
+                  <span class="flex items-start gap-2.5">
+                    <input
+                      type="radio"
+                      name="card_action"
+                      value="delete"
+                      data-delete-card-action
+                      class="mt-0.5 h-4 w-4 accent-ink"
+                    >
+                    <span class="flex flex-col">
+                      <span class="text-sm font-medium text-danger">Excluir os flashcards junto com a pasta</span>
+                      <span class="mt-0.5 text-xs text-ink-muted">Os cards desta pasta serão apagados permanentemente.</span>
+                    </span>
+                  </span>
+                </label>
+              </fieldset>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-3">
+              <button type="button" data-folder-modal-close class="btn-secondary px-4 py-2 text-sm">
+                Cancelar
+              </button>
+              <button type="submit" class="btn-danger px-4 py-2 text-sm">
+                Excluir
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
     {% endif %}
 
     <div class="flex min-w-0 flex-1 flex-col">
@@ -264,6 +659,7 @@
 
   <script src="{{ url_for('static', filename='js/flash-alerts.js') }}" defer></script>
   {% if current_user.is_authenticated %}
+    <script id="sidebar-folders-data" type="application/json">{{ sidebar_folders|tojson }}</script>
     <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/sidebar.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/account-menu.js') }}" defer></script>

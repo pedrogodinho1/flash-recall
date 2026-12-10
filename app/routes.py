@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, render_template, request, session
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 from app.services.flashcard_service import (
@@ -7,6 +7,7 @@ from app.services.flashcard_service import (
     is_dark_color,
     paginate_user_flashcards,
 )
+from app.services.folder_service import FolderError, ensure_default_folder, get_user_folder
 
 # Blueprint separa as rotas da inicialização do app e permite dividir novas
 # áreas da aplicação em módulos próprios no futuro.
@@ -18,8 +19,20 @@ _SORT_SESSION_KEY = "cards_sort_order"
 @main_bp.route("/")
 @login_required
 def index():
+    ensure_default_folder(current_user.id)
+
     page = request.args.get("page", 1, type=int) or 1
     search_query = (request.args.get("q") or "").strip()
+
+    raw_folder_id = request.args.get("folder")
+    active_folder = None
+    if raw_folder_id is not None and raw_folder_id != "":
+        try:
+            parsed_folder_id = int(raw_folder_id)
+            active_folder = get_user_folder(current_user.id, parsed_folder_id)
+        except (TypeError, ValueError, FolderError):
+            flash("Pasta não encontrada.", "error")
+            return redirect(url_for("main.index"))
 
     # Persiste a ordenação escolhida na sessão para não perdê-la ao voltar de criar/editar/excluir.
     raw_sort = request.args.get("sort")
@@ -37,6 +50,7 @@ def index():
         per_page=CARDS_PER_PAGE,
         search=search_query,
         sort=sort_order,
+        folder_id=active_folder.id if active_folder else None,
     )
 
     # Serializa os dados de pré-visualização uma única vez para o modal (evita duplicar atributos no HTML).
@@ -62,6 +76,7 @@ def index():
         pagination=pagination,
         search_query=search_query,
         sort_order=sort_order,
+        active_folder=active_folder,
     )
 
 

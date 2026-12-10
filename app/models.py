@@ -99,6 +99,17 @@ class Folder(db.Model):
         passive_deletes=True,
     )
 
+    __table_args__ = (
+        # Impede pastas duplicadas (case-insensitive) no mesmo nível para o mesmo usuário.
+        Index(
+            "uq_folders_user_parent_name_lower",
+            "user_id",
+            func.coalesce(parent_id, 0),
+            func.lower(name),
+            unique=True,
+        ),
+    )
+
     def __repr__(self) -> str:
         return f"<Folder {self.name}>"
 
