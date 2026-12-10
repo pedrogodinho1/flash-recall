@@ -14,12 +14,14 @@
   --bg-sidebar: #E8E0D0;
   --bg-sidebar-hover: #DED4C1;
   --ink-primary: #232220;
+  --ink-primary-hover: #3A3835;
   --ink-secondary: #5C5852;
   --border-hairline: #C9C2B6;
   --border-strong: #8C857B;
   --ink-accent: #3D3A35;
   --ink-danger: #8B3A3A;
   --ink-success: #3B5E47;
+  color-scheme: light;
 }
 
 /* Registra os mesmos tokens no tema do Tailwind v4 para uso direto em utilitários (bg-paper, text-ink, etc.). */
@@ -41,6 +43,38 @@
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Newsreader", Georgia, serif;
+}
+
+/* Modo escuro editorial: carvão quente com tinta creme suave, sem preto puro ou neon. */
+html[data-theme="dark"] {
+  --bg-paper: #1C1B19;
+  --bg-card: #242320;
+  --bg-subtle: #2E2C28;
+  --bg-sidebar: #151412;
+  --bg-sidebar-hover: #24221F;
+  --ink-primary: #EAE4D7;
+  --ink-primary-hover: #DCD4C4;
+  --ink-secondary: #A39C90;
+  --border-hairline: #3A3732;
+  --border-strong: #5A554D;
+  --ink-accent: #C9C0B1;
+  --ink-danger: #D17A7A;
+  --ink-success: #7FA88B;
+
+  --color-paper: #1C1B19;
+  --color-card: #242320;
+  --color-subtle: #2E2C28;
+  --color-sidebar: #151412;
+  --color-sidebar-hover: #24221F;
+  --color-ink: #EAE4D7;
+  --color-ink-hover: #DCD4C4;
+  --color-ink-muted: #A39C90;
+  --color-ink-accent: #C9C0B1;
+  --color-hairline: #3A3732;
+  --color-hairline-strong: #5A554D;
+  --color-danger: #D17A7A;
+  --color-success: #7FA88B;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -106,8 +140,8 @@
   }
 
   .btn-primary:hover {
-    background-color: #3A3835;
-    border-color: #3A3835;
+    background-color: var(--ink-primary-hover);
+    border-color: var(--ink-primary-hover);
   }
 
   .btn-secondary {
@@ -216,22 +250,26 @@
     }
   }
 
-  /* Superfície do flashcard com adaptação automática de contraste para cores escuras. */
+  /* Superfície do flashcard com cores de tinta fixas conforme a luminância do próprio card (independe do tema da página). */
   .card-surface {
-    background-color: var(--bg-card);
-    color: var(--ink-primary);
+    background-color: #FAF7F0;
+    color: #232220;
     border: 1px solid var(--border-strong);
     border-radius: 0.125rem;
     box-shadow: 0 1px 2px rgba(35, 34, 32, 0.06);
     transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out;
   }
 
+  .card-surface .card-field-label {
+    color: #5C5852;
+  }
+
   .card-surface .card-textarea {
     width: 100%;
     resize: none;
-    background-color: color-mix(in srgb, var(--bg-card) 75%, transparent);
-    color: var(--ink-primary);
-    border: 1px solid color-mix(in srgb, var(--ink-primary) 22%, transparent);
+    background-color: rgba(250, 247, 240, 0.75);
+    color: #232220;
+    border: 1px solid rgba(35, 34, 32, 0.22);
     border-radius: 0.125rem;
     padding: 0.75rem;
     font-size: 0.9375rem;
@@ -240,26 +278,26 @@
   }
 
   .card-surface .card-textarea::placeholder {
-    color: color-mix(in srgb, var(--ink-primary) 50%, transparent);
+    color: rgba(35, 34, 32, 0.5);
   }
 
   .card-surface .card-textarea:focus {
-    border-color: var(--ink-primary);
+    border-color: #232220;
     outline: none;
   }
 
   .card-surface[data-dark="true"] {
-    color: var(--bg-paper);
-    border-color: color-mix(in srgb, var(--bg-paper) 28%, transparent);
+    color: #F6F2E9;
+    border-color: rgba(246, 242, 233, 0.28);
   }
 
   .card-surface[data-dark="true"] .card-field-label {
-    color: color-mix(in srgb, var(--bg-paper) 78%, transparent);
+    color: rgba(246, 242, 233, 0.78);
   }
 
   .card-surface[data-dark="true"] .card-textarea {
     background-color: rgba(246, 242, 233, 0.08);
-    color: var(--bg-paper);
+    color: #F6F2E9;
     border-color: rgba(246, 242, 233, 0.28);
   }
 
@@ -268,7 +306,7 @@
   }
 
   .card-surface[data-dark="true"] .card-textarea:focus {
-    border-color: var(--bg-paper);
+    border-color: #F6F2E9;
   }
 
   /* Mantém 1px transparente para evitar salto de layout ao alternar a borda. */
@@ -409,8 +447,64 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .app-sidebar {
+    .app-sidebar,
+    .theme-switch,
+    .theme-switch-thumb {
       transition: none;
     }
+  }
+
+  /* Alterna entre a logo clara e a logo escura conforme o tema ativo. */
+  .brand-logo-dark,
+  html[data-theme="dark"] .brand-logo-light {
+    display: none;
+  }
+
+  html[data-theme="dark"] .brand-logo-dark {
+    display: block;
+  }
+
+  /* Switch de modo claro/escuro adaptado à paleta Paper & Ink. */
+  .theme-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 3rem;
+    height: 1.625rem;
+    padding: 0.125rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border-strong);
+    background-color: #C9C2B6;
+    cursor: pointer;
+    transition: background-color 200ms ease-out, border-color 200ms ease-out;
+  }
+
+  .theme-switch[aria-checked="true"] {
+    background-color: #232220;
+    border-color: var(--border-strong);
+  }
+
+  .theme-switch-thumb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    background-color: #FAF7F0;
+    color: #232220;
+    transform: translateX(0);
+    transition: transform 200ms ease-out, background-color 200ms ease-out;
+  }
+
+  .theme-switch[aria-checked="true"] .theme-switch-thumb {
+    transform: translateX(1.375rem);
+    background-color: #EAE4D7;
+    color: #1C1B19;
+  }
+
+  .theme-switch[aria-checked="false"] .theme-icon-moon,
+  .theme-switch[aria-checked="true"] .theme-icon-sun {
+    display: none;
   }
 }

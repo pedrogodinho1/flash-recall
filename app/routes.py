@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template, request, session
 from flask_login import current_user, login_required
 
 from app.services.flashcard_service import (
@@ -12,14 +12,24 @@ from app.services.flashcard_service import (
 # áreas da aplicação em módulos próprios no futuro.
 main_bp = Blueprint("main", __name__)
 
+_SORT_SESSION_KEY = "cards_sort_order"
+
 
 @main_bp.route("/")
 @login_required
 def index():
     page = request.args.get("page", 1, type=int) or 1
     search_query = (request.args.get("q") or "").strip()
-    raw_sort = (request.args.get("sort") or "recent").strip().lower()
-    sort_order = raw_sort if raw_sort in VALID_SORT_ORDERS else "recent"
+
+    # Persiste a ordenação escolhida na sessão para não perdê-la ao voltar de criar/editar/excluir.
+    raw_sort = request.args.get("sort")
+    if raw_sort is not None:
+        candidate = raw_sort.strip().lower()
+        sort_order = candidate if candidate in VALID_SORT_ORDERS else "recent"
+        session[_SORT_SESSION_KEY] = sort_order
+    else:
+        saved_sort = session.get(_SORT_SESSION_KEY, "recent")
+        sort_order = saved_sort if saved_sort in VALID_SORT_ORDERS else "recent"
 
     pagination = paginate_user_flashcards(
         user_id=current_user.id,

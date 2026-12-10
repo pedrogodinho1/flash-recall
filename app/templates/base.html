@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Flash Recall{% endblock %}</title>
+  {# Restaura o tema salvo antes do CSS renderizar para evitar flash claro ao navegar no modo escuro. #}
+  <script src="{{ url_for('static', filename='js/theme-init.js') }}"></script>
   {# Fontes oficiais do sistema visual: Fraunces (display), Plus Jakarta Sans (UI) e Newsreader (leitura). #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,9 +34,14 @@
 
         <a href="{{ url_for('main.index') }}" class="flex items-center" aria-label="Flash Recall - Início">
           <img
-            src="{{ url_for('static', filename='img/logo.png') }}"
+            src="{{ url_for('static', filename='img/logo-clara.png') }}"
             alt="Flash Recall"
-            class="h-10 w-auto sm:h-11"
+            class="brand-logo-light h-10 w-auto sm:h-11"
+          >
+          <img
+            src="{{ url_for('static', filename='img/logo-escura.png') }}"
+            alt="Flash Recall"
+            class="brand-logo-dark h-10 w-auto sm:h-11"
           >
         </a>
       </div>
@@ -177,8 +184,25 @@
             </p>
           </div>
 
-          {# Logout via POST com token CSRF fixado na base do menu lateral. #}
-          <div class="border-t border-hairline-strong/40 p-3">
+          {# Seletor de modo claro/escuro e logout via POST fixados na base do menu lateral. #}
+          <div class="space-y-3 border-t border-hairline-strong/40 p-3">
+            <div class="flex items-center justify-between gap-3 px-1.5 py-1">
+              <span class="text-sm font-medium text-ink">Modo de tela</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked="false"
+                aria-label="Alternar modo claro e escuro"
+                data-theme-toggle
+                class="theme-switch shrink-0"
+              >
+                <span class="theme-switch-thumb" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun theme-icon-sun h-3.5 w-3.5"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon theme-icon-moon h-3.5 w-3.5"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+                </span>
+              </button>
+            </div>
+
             <form method="post" action="{{ url_for('auth.logout') }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button
@@ -240,6 +264,7 @@
 
   <script src="{{ url_for('static', filename='js/flash-alerts.js') }}" defer></script>
   {% if current_user.is_authenticated %}
+    <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/sidebar.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/account-menu.js') }}" defer></script>
   {% endif %}
