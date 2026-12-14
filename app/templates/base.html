@@ -663,7 +663,23 @@
     </div>
   </div>
 
+  {# Indicador de carregamento editorial exibido automaticamente em navegações e envios mais lentos. #}
+  <div
+    data-page-loader
+    role="status"
+    aria-live="polite"
+    aria-label="Carregando página"
+    hidden
+    class="page-loader"
+  >
+    <div class="page-loader-card">
+      <span class="paper-spinner paper-spinner--lg" aria-hidden="true"></span>
+      <span class="editorial-label text-ink">Carregando...</span>
+    </div>
+  </div>
+
   <script src="{{ url_for('static', filename='js/flash-alerts.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/loading-spinner.js') }}" defer></script>
   {% if current_user.is_authenticated %}
     <script id="sidebar-folders-data" type="application/json">{{ sidebar_folders|tojson }}</script>
     <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>

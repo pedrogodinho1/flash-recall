@@ -2,15 +2,28 @@
 document.addEventListener("DOMContentLoaded", () => {
   const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-  const setStatusTone = (el, message, tone) => {
-    el.textContent = message;
-    el.classList.remove("text-ink-muted", "text-success", "text-danger");
+  const setStatusTone = (el, message, tone, { loading = false } = {}) => {
+    el.textContent = "";
+    el.classList.remove("text-ink-muted", "text-success", "text-danger", "inline-flex", "items-center", "gap-2");
     if (tone === "success") {
       el.classList.add("text-success");
     } else if (tone === "danger") {
       el.classList.add("text-danger");
     } else {
       el.classList.add("text-ink-muted");
+    }
+
+    if (loading) {
+      el.classList.add("inline-flex", "items-center", "gap-2");
+      const spinner = document.createElement("span");
+      spinner.className = "paper-spinner paper-spinner--sm";
+      spinner.setAttribute("aria-hidden", "true");
+      el.appendChild(spinner);
+      const label = document.createElement("span");
+      label.textContent = message;
+      el.appendChild(label);
+    } else {
+      el.textContent = message;
     }
   };
 
@@ -77,7 +90,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       activeController = new AbortController();
 
-      setStatusTone(statusEl, "Verificando disponibilidade...", "muted");
+      setStatusTone(statusEl, "Verificando disponibilidade...", "muted", { loading: true });
       submitBtn.disabled = true;
 
       try {
@@ -153,7 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       submitBtn.disabled = true;
-      setStatusTone(statusEl, "Verificando disponibilidade...", "muted");
+      setStatusTone(statusEl, "Verificando disponibilidade...", "muted", { loading: true });
       debounceTimer = window.setTimeout(() => {
         checkAvailability(candidate);
       }, 280);
@@ -246,7 +259,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       activeController = new AbortController();
 
-      setStatusTone(statusEl, "Verificando disponibilidade...", "muted");
+      setStatusTone(statusEl, "Verificando disponibilidade...", "muted", { loading: true });
       submitBtn.disabled = true;
 
       try {
@@ -322,7 +335,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       submitBtn.disabled = true;
-      setStatusTone(statusEl, "Verificando disponibilidade...", "muted");
+      setStatusTone(statusEl, "Verificando disponibilidade...", "muted", { loading: true });
       debounceTimer = window.setTimeout(() => {
         checkAvailability(candidate);
       }, 280);
@@ -547,7 +560,7 @@ document.addEventListener("DOMContentLoaded", () => {
       verifying = true;
       verifySubmitBtn.disabled = true;
       if (serverErrorEl) serverErrorEl.hidden = true;
-      setStatusTone(verifyStatusEl, "Verificando senha atual...", "muted");
+      setStatusTone(verifyStatusEl, "Verificando senha atual...", "muted", { loading: true });
 
       try {
         const response = await fetch(verifyForm.action, {
