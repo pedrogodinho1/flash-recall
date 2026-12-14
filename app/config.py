@@ -18,14 +18,17 @@ def _env_bool(name: str, default: bool) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _env_int(name: str, default: int) -> int:
+def _env_int(name: str, default: int, *, minimum: int | None = None) -> int:
     raw = os.environ.get(name)
     if raw is None or not raw.strip():
         return default
     try:
-        return int(raw.strip())
+        parsed = int(raw.strip())
     except ValueError:
         return default
+    if minimum is not None and parsed < minimum:
+        return default
+    return parsed
 
 
 class Config:
@@ -45,23 +48,26 @@ class Config:
 
     # Configurações SMTP nativas (smtplib + email.message) para envio de e-mails de redefinição de senha.
     MAIL_SMTP_HOST = os.environ.get("MAIL_SMTP_HOST", "").strip()
-    MAIL_SMTP_PORT = _env_int("MAIL_SMTP_PORT", 587)
+    MAIL_SMTP_PORT = _env_int("MAIL_SMTP_PORT", 587, minimum=1)
     MAIL_SMTP_USERNAME = os.environ.get("MAIL_SMTP_USERNAME", "").strip()
     MAIL_SMTP_PASSWORD = os.environ.get("MAIL_SMTP_PASSWORD", "")
     MAIL_USE_TLS = _env_bool("MAIL_USE_TLS", True)
     MAIL_USE_SSL = _env_bool("MAIL_USE_SSL", False)
     MAIL_FROM_EMAIL = os.environ.get("MAIL_FROM_EMAIL", "").strip()
     MAIL_FROM_NAME = os.environ.get("MAIL_FROM_NAME", "Flash Recall").strip() or "Flash Recall"
-    MAIL_TIMEOUT = _env_int("MAIL_TIMEOUT", 10)
-    PASSWORD_RESET_EXPIRATION_MINUTES = _env_int("PASSWORD_RESET_EXPIRATION_MINUTES", 30)
+    MAIL_TIMEOUT = _env_int("MAIL_TIMEOUT", 10, minimum=1)
+    PASSWORD_RESET_EXPIRATION_MINUTES = _env_int("PASSWORD_RESET_EXPIRATION_MINUTES", 30, minimum=1)
 
-    # Cookies endurecidos contra XSS (HttpOnly) e CSRF (SameSite=Lax).
+    # Cookies endurecidos contra XSS (HttpOnly) e CSRF (SameSite=Lax), com duração máxima de 7 dias.
     # Secure só é ativado em produção (HTTPS) para não bloquear o login em localhost.
     _IS_PRODUCTION = os.environ.get("FLASK_ENV") == "production"
+    SESSION_LIFETIME_DAYS = 7
+    PERMANENT_SESSION_LIFETIME = timedelta(days=SESSION_LIFETIME_DAYS)
+    SESSION_REFRESH_EACH_REQUEST = False
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = _IS_PRODUCTION
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
     REMEMBER_COOKIE_SECURE = _IS_PRODUCTION
-    REMEMBER_COOKIE_DURATION = timedelta(days=14)
+    REMEMBER_COOKIE_DURATION = timedelta(days=SESSION_LIFETIME_DAYS)

@@ -58,7 +58,7 @@
         method="get"
         action="{{ url_for('main.index') }}"
         data-search-form
-        class="relative flex-1"
+        class="relative min-w-0 flex-1"
       >
         {% if active_folder_id %}
           <input type="hidden" name="folder" value="{{ active_folder_id }}">
@@ -270,10 +270,10 @@
       <table class="w-full border-collapse text-left">
         <thead>
           <tr class="border-b border-hairline">
-            <th scope="col" class="editorial-label px-5 py-3.5 text-left">Nome do card</th>
-            <th scope="col" class="editorial-label w-24 px-3 py-3.5 text-center">Visualizar</th>
-            <th scope="col" class="editorial-label w-24 px-3 py-3.5 text-center">Editar</th>
-            <th scope="col" class="editorial-label w-24 px-3 py-3.5 text-center">Excluir</th>
+            <th scope="col" class="editorial-label px-3.5 py-3.5 text-left sm:px-5">Nome do card</th>
+            <th scope="col" class="editorial-label w-14 px-2 py-3.5 text-center sm:w-24 sm:px-3">Visualizar</th>
+            <th scope="col" class="editorial-label w-14 px-2 py-3.5 text-center sm:w-24 sm:px-3">Editar</th>
+            <th scope="col" class="editorial-label w-14 px-2 py-3.5 text-center sm:w-24 sm:px-3">Excluir</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-hairline">
@@ -284,13 +284,13 @@
               data-card-title="{{ card.title }}"
               class="transition-colors duration-150 hover:bg-subtle/60"
             >
-              <td class="px-5 py-3.5 text-sm font-medium text-ink">
-                <span class="block max-w-[240px] truncate sm:max-w-[380px]" title="{{ card.title }}">
+              <td class="px-3.5 py-3.5 text-sm font-medium text-ink sm:px-5">
+                <span class="block max-w-[150px] truncate sm:max-w-[380px]" title="{{ card.title }}">
                   {{ display_title }}
                 </span>
               </td>
 
-              <td class="px-3 py-3 text-center">
+              <td class="px-2 py-3 text-center sm:px-3">
                 <button
                   type="button"
                   data-preview-trigger
@@ -303,7 +303,7 @@
                 </button>
               </td>
 
-              <td class="px-3 py-3 text-center">
+              <td class="px-2 py-3 text-center sm:px-3">
                 <a
                   href="{{ url_for('cards.edit', card_id=card.id) }}"
                   aria-label="Editar {{ card.title }}"
@@ -314,7 +314,7 @@
                 </a>
               </td>
 
-              <td class="px-3 py-3 text-center">
+              <td class="px-2 py-3 text-center sm:px-3">
                 <button
                   type="button"
                   data-delete-trigger
@@ -396,9 +396,9 @@
     aria-modal="true"
     aria-label="Visualização do card"
     hidden
-    class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+    class="modal-backdrop fixed inset-0 z-40 flex items-center justify-center overflow-y-auto px-4 py-6"
   >
-    <div class="w-full max-w-xl">
+    <div class="my-auto w-full max-w-xl">
       <div class="relative z-10 mb-3 flex items-center justify-end">
         <button
           type="button"
@@ -423,7 +423,7 @@
           <article
             data-preview-face="front"
             aria-hidden="false"
-            class="card-surface card-flip-face card-flip-face--front flex min-h-[260px] min-w-0 flex-col justify-between overflow-hidden p-7"
+            class="card-surface card-flip-face card-flip-face--front flex min-h-[240px] min-w-0 flex-col justify-between overflow-hidden p-5 sm:min-h-[260px] sm:p-7"
           >
             <div class="flex min-w-0 items-center justify-between gap-4 border-b border-current/15 pb-3">
               <span data-preview-card-title class="min-w-0 truncate text-xs font-medium uppercase tracking-[0.16em] opacity-75"></span>
@@ -433,7 +433,7 @@
             </div>
 
             <div class="my-6 flex min-w-0 flex-1 items-center">
-              <p data-preview-card-front class="w-full whitespace-pre-line wrap-anywhere font-serif text-xl leading-relaxed"></p>
+              <p data-preview-card-front class="w-full whitespace-pre-line wrap-anywhere font-serif text-lg leading-relaxed sm:text-xl"></p>
             </div>
 
             <div class="border-t border-current/15 pt-3">
@@ -446,7 +446,7 @@
           <article
             data-preview-face="back"
             aria-hidden="true"
-            class="card-surface card-flip-face card-flip-face--back flex min-h-[260px] min-w-0 flex-col justify-between overflow-hidden p-7"
+            class="card-surface card-flip-face card-flip-face--back flex min-h-[240px] min-w-0 flex-col justify-between overflow-hidden p-5 sm:min-h-[260px] sm:p-7"
           >
             <div class="flex min-w-0 items-center justify-between gap-4 border-b border-current/15 pb-3">
               <span data-preview-card-title class="min-w-0 truncate text-xs font-medium uppercase tracking-[0.16em] opacity-75"></span>
@@ -456,7 +456,7 @@
             </div>
 
             <div class="my-6 flex min-w-0 flex-1 items-center">
-              <p data-preview-card-back class="w-full whitespace-pre-line wrap-anywhere font-serif text-xl leading-relaxed"></p>
+              <p data-preview-card-back class="w-full whitespace-pre-line wrap-anywhere font-serif text-lg leading-relaxed sm:text-xl"></p>
             </div>
 
             <div class="border-t border-current/15 pt-3">
@@ -477,9 +477,9 @@
     aria-modal="true"
     aria-labelledby="delete-modal-title"
     hidden
-    class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+    class="modal-backdrop fixed inset-0 z-40 flex items-center justify-center overflow-y-auto px-4 py-6"
   >
-    <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+    <div class="paper-card my-auto w-full max-w-md border-hairline-strong p-6 sm:p-7">
       <h2 id="delete-modal-title" class="font-display text-2xl font-semibold text-ink">
         Excluir flashcard
       </h2>

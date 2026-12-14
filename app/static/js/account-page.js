@@ -1,4 +1,4 @@
-// Controla a edição e checagem de disponibilidade de nome de usuário e e-mail na página da conta.
+// Controla os fluxos interativos da página de conta: nome de usuário, e-mail, senha e exclusão.
 document.addEventListener("DOMContentLoaded", () => {
   const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -11,6 +11,19 @@ document.addEventListener("DOMContentLoaded", () => {
       el.classList.add("text-danger");
     } else {
       el.classList.add("text-ink-muted");
+    }
+  };
+
+  // Limpa um campo de senha e restaura o estado oculto do botão de olho correspondente.
+  const resetPasswordField = (scope, field) => {
+    field.value = "";
+    field.type = "password";
+    field.classList.remove("border-danger");
+    const eyeBtn = scope.querySelector(`[data-password-toggle="${field.id}"]`);
+    if (eyeBtn) {
+      eyeBtn.dataset.visible = "false";
+      eyeBtn.setAttribute("aria-pressed", "false");
+      eyeBtn.setAttribute("aria-label", "Mostrar senha");
     }
   };
 
@@ -395,18 +408,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const maxPasswordLength = Number(newInput.dataset.maxPasswordLength || 128);
     let verifying = false;
 
-    const hidePasswordField = (field) => {
-      field.value = "";
-      field.type = "password";
-      field.classList.remove("border-danger");
-      const eyeBtn = panel.querySelector(`[data-password-toggle="${field.id}"]`);
-      if (eyeBtn) {
-        eyeBtn.dataset.visible = "false";
-        eyeBtn.setAttribute("aria-pressed", "false");
-        eyeBtn.setAttribute("aria-label", "Mostrar senha");
-      }
-    };
-
     const setStep = (step) => {
       const isUpdate = step === "update";
       container.dataset.passwordStep = isUpdate ? "update" : "verify";
@@ -422,9 +423,9 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const resetAll = () => {
-      hidePasswordField(currentInput);
-      hidePasswordField(newInput);
-      hidePasswordField(confirmInput);
+      resetPasswordField(panel, currentInput);
+      resetPasswordField(panel, newInput);
+      resetPasswordField(panel, confirmInput);
       if (serverErrorEl) serverErrorEl.hidden = true;
       setStatusTone(verifyStatusEl, "Confirme sua senha atual para liberar a alteração.", "muted");
       setStatusTone(
@@ -561,7 +562,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const data = await response.json().catch(() => ({}));
         if (response.ok && data.verified) {
-          hidePasswordField(currentInput);
+          resetPasswordField(panel, currentInput);
           setStatusTone(verifyStatusEl, "Senha atual confirmada.", "success");
           setStep("update");
         } else {
@@ -628,15 +629,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const resetField = () => {
-      passwordInput.value = "";
-      passwordInput.type = "password";
-      passwordInput.classList.remove("border-danger");
-      const eyeBtn = modal.querySelector('[data-password-toggle="delete-account-password"]');
-      if (eyeBtn) {
-        eyeBtn.dataset.visible = "false";
-        eyeBtn.setAttribute("aria-pressed", "false");
-        eyeBtn.setAttribute("aria-label", "Mostrar senha");
-      }
+      resetPasswordField(modal, passwordInput);
       if (errorEl) errorEl.hidden = true;
       syncSubmitState();
     };

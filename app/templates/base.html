@@ -1,3 +1,4 @@
+{# Layout base da aplicação no padrão Editorial Paper & Ink (navbar, sidebar e avisos flash). #}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -5,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}Flash Recall{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}">
   {# Restaura o tema salvo antes do CSS renderizar para evitar flash claro ao navegar no modo escuro. #}
   <script src="{{ url_for('static', filename='js/theme-init.js') }}"></script>
   {# Fontes oficiais do sistema visual: Fraunces (display), Plus Jakarta Sans (UI) e Newsreader (leitura). #}
@@ -56,7 +59,7 @@
               aria-haspopup="menu"
               aria-expanded="false"
               aria-controls="account-submenu"
-              class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-ink transition-colors duration-150 hover:underline hover:underline-offset-4"
+              class="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-ink transition-colors duration-150 hover:underline hover:underline-offset-4 {% if request.endpoint and request.endpoint.startswith('account.') %}underline underline-offset-4{% endif %}"
             >
               <span>Conta</span>
               <svg
@@ -81,7 +84,7 @@
               aria-label="Opções da conta"
               data-account-menu-panel
               hidden
-              class="paper-card absolute right-0 z-30 mt-2.5 w-56 border-hairline-strong/80 py-1.5"
+              class="paper-card absolute right-0 z-30 mt-2.5 w-56 max-w-[calc(100vw-2rem)] border-hairline-strong/80 py-1.5"
             >
               <div class="border-b border-hairline px-3.5 py-2">
                 <p class="truncate text-xs font-medium text-ink">{{ current_user.name }}</p>
@@ -146,7 +149,7 @@
       <div
         data-sidebar-backdrop
         hidden
-        class="fixed inset-0 z-20 bg-ink/35 lg:hidden"
+        class="modal-backdrop fixed inset-0 z-20 lg:hidden"
       ></div>
 
       <aside
@@ -156,7 +159,7 @@
         aria-label="Menu lateral"
         class="app-sidebar flex flex-col justify-between"
       >
-        <div class="flex h-full w-64 flex-col justify-between">
+        <div class="flex h-full w-full lg:w-64 flex-col justify-between">
           <div class="flex-1 overflow-y-auto px-3 py-5">
             <div class="mb-4 flex items-center justify-between border-b border-hairline-strong/40 pb-3 lg:hidden">
               <span class="editorial-label px-2 text-ink">Menu</span>
@@ -276,9 +279,9 @@
         aria-modal="true"
         aria-labelledby="new-folder-modal-title"
         hidden
-        class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+        class="modal-backdrop fixed inset-0 z-40 flex items-center justify-center overflow-y-auto px-4 py-6"
       >
-        <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+        <div class="paper-card my-auto w-full max-w-md border-hairline-strong p-6 sm:p-7">
           <div class="flex items-center justify-between gap-3">
             <h2 id="new-folder-modal-title" class="font-display text-2xl font-semibold text-ink">
               Nova Pasta
@@ -427,9 +430,9 @@
         aria-modal="true"
         aria-labelledby="rename-folder-modal-title"
         hidden
-        class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+        class="modal-backdrop fixed inset-0 z-40 flex items-center justify-center overflow-y-auto px-4 py-6"
       >
-        <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+        <div class="paper-card my-auto w-full max-w-md border-hairline-strong p-6 sm:p-7">
           <h2 id="rename-folder-modal-title" class="font-display text-2xl font-semibold text-ink">
             Renomear Pasta
           </h2>
@@ -467,9 +470,9 @@
         aria-modal="true"
         aria-labelledby="move-folder-modal-title"
         hidden
-        class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+        class="modal-backdrop fixed inset-0 z-40 flex items-center justify-center overflow-y-auto px-4 py-6"
       >
-        <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+        <div class="paper-card my-auto w-full max-w-md border-hairline-strong p-6 sm:p-7">
           <h2 id="move-folder-modal-title" class="font-display text-2xl font-semibold text-ink">
             Mover para Subpasta
           </h2>
@@ -522,9 +525,9 @@
         aria-modal="true"
         aria-labelledby="delete-folder-modal-title"
         hidden
-        class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+        class="modal-backdrop fixed inset-0 z-40 flex items-center justify-center overflow-y-auto px-4 py-6"
       >
-        <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+        <div class="paper-card my-auto w-full max-w-md border-hairline-strong p-6 sm:p-7">
           <h2 id="delete-folder-modal-title" class="font-display text-2xl font-semibold text-ink">
             Excluir Pasta
           </h2>
@@ -617,7 +620,7 @@
     {% endif %}
 
     <div class="flex min-w-0 flex-1 flex-col">
-      <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 py-8 sm:py-10">
+      <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-10">
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}
             <div data-flash-stack class="mb-6 space-y-3" role="status" aria-live="polite">

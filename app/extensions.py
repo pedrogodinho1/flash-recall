@@ -1,3 +1,5 @@
+import hmac
+
 from flask import flash, jsonify, redirect, request, url_for
 from flask_login import LoginManager
 from flask_migrate import Migrate
@@ -23,13 +25,24 @@ login_manager.session_protection = "strong"
 
 @login_manager.user_loader
 def _load_user(user_id: str):
+    """Carrega o usuário validando também o token vinculado ao hash atual da senha."""
     from app.models import User
 
+    if not isinstance(user_id, str):
+        return None
+    raw_id, sep, token = user_id.partition(":")
+    if not sep or not token:
+        return None
+
     try:
-        parsed_id = int(user_id)
+        parsed_id = int(raw_id)
     except (TypeError, ValueError):
         return None
-    return db.session.get(User, parsed_id)
+
+    user = db.session.get(User, parsed_id)
+    if user is None or not hmac.compare_digest(user.session_token(), token):
+        return None
+    return user
 
 
 @login_manager.unauthorized_handler

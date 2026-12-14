@@ -22,6 +22,9 @@ document.addEventListener("DOMContentLoaded", () => {
       backdrop.hidden = desktopMq.matches || !isOpen;
     }
 
+    // Bloqueia a rolagem da página por trás do drawer quando o menu lateral abre em telas menores.
+    document.body.classList.toggle("overflow-hidden", !desktopMq.matches && isOpen);
+
     if (persistDesktop && desktopMq.matches) {
       localStorage.setItem(STORAGE_KEY, String(isOpen));
     }

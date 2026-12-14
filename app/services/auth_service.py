@@ -73,7 +73,8 @@ def is_email_available(email: str, exclude_user_id: int | None = None) -> bool:
     if not normalized_email:
         return False
 
-    stmt = select(User.id).where(func.lower(User.email) == normalized_email)
+    # E-mails são sempre persistidos em minúsculas via @validates, aproveitando o índice único.
+    stmt = select(User.id).where(User.email == normalized_email)
     if exclude_user_id is not None:
         stmt = stmt.where(User.id != exclude_user_id)
     return db.session.scalar(stmt) is None
@@ -248,7 +249,7 @@ def find_user_by_email(email) -> User | None:
     normalized_email = normalize_email(email)
     if not normalized_email:
         return None
-    return db.session.scalar(select(User).where(func.lower(User.email) == normalized_email))
+    return db.session.scalar(select(User).where(User.email == normalized_email))
 
 
 def generate_password_reset_token(user: User, secret_key: str) -> str:

@@ -171,6 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const previewTitles = previewModal ? Array.from(previewModal.querySelectorAll("[data-preview-card-title]")) : [];
   const previewFront = previewModal ? previewModal.querySelector("[data-preview-card-front]") : null;
   const previewBack = previewModal ? previewModal.querySelector("[data-preview-card-back]") : null;
+  let lastPreviewTrigger = null;
 
   const setPreviewFace = (face, { instant = false } = {}) => {
     if (!previewCard) return;
@@ -235,6 +236,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (previewFront) previewFront.textContent = cardData.front;
     if (previewBack) previewBack.textContent = cardData.back;
 
+    lastPreviewTrigger = trigger;
     previewModal.hidden = false;
     setPreviewFace("front", { instant: true });
     previewCard.focus();
@@ -268,8 +270,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Fechamento unificado de modais (botão X/Cancelar, clique no fundo ou tecla Escape).
   const closeModals = () => {
+    const wasPreviewOpen = Boolean(previewModal && !previewModal.hidden);
     if (previewModal) previewModal.hidden = true;
     if (deleteModal) deleteModal.hidden = true;
+    if (wasPreviewOpen && lastPreviewTrigger) {
+      lastPreviewTrigger.focus();
+      lastPreviewTrigger = null;
+    }
   };
 
   [previewModal, deleteModal].filter(Boolean).forEach((modal) => {

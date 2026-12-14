@@ -1,3 +1,4 @@
+from flask import g, has_request_context
 from sqlalchemy import delete as sa_delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -7,6 +8,22 @@ from app.models import Flashcard, Folder
 
 DEFAULT_FOLDER_NAME = "Principal"
 MAX_FOLDER_NAME_LENGTH = 60
+
+
+def invalidate_folder_cache(user_id: int | None = None) -> None:
+    """Limpa o cache de pastas da requisição HTTP atual após qualquer mutação em pastas ou cards."""
+    if not has_request_context():
+        return
+    if user_id is None:
+        g.pop("_folder_list_cache", None)
+        g.pop("_default_folder_cache", None)
+        return
+    folder_cache = g.get("_folder_list_cache")
+    if isinstance(folder_cache, dict):
+        folder_cache.pop(user_id, None)
+    default_cache = g.get("_default_folder_cache")
+    if isinstance(default_cache, dict):
+        default_cache.pop(user_id, None)
 
 
 class FolderError(Exception):
@@ -55,6 +72,13 @@ def _ensure_unique_folder_name(
 
 def ensure_default_folder(user_id: int) -> Folder:
     """Garante que o usuário tenha a pasta padrão 'Principal' e vincula cards sem pasta a ela."""
+    if has_request_context():
+        default_cache = g.get("_default_folder_cache")
+        if isinstance(default_cache, dict) and user_id in default_cache:
+            cached = default_cache[user_id]
+            if cached in db.session:
+                return cached
+
     folder = db.session.scalar(
         select(Folder).where(
             Folder.user_id == user_id,
@@ -62,13 +86,13 @@ def ensure_default_folder(user_id: int) -> Folder:
             func.lower(Folder.name) == DEFAULT_FOLDER_NAME.lower(),
         )
     )
-    created = False
+    dirty = False
     if folder is None:
         folder = Folder(user_id=user_id, name=DEFAULT_FOLDER_NAME, parent_id=None)
         db.session.add(folder)
         try:
             db.session.flush()
-            created = True
+            dirty = True
         except IntegrityError:
             db.session.rollback()
             folder = db.session.scalar(
@@ -79,17 +103,21 @@ def ensure_default_folder(user_id: int) -> Folder:
                 )
             )
 
-    # Migra automaticamente cards antigos sem pasta (folder_id=NULL) para 'Principal'.
-    orphan_cards = db.session.scalars(
-        select(Flashcard).where(Flashcard.user_id == user_id, Flashcard.folder_id.is_(None))
-    ).all()
-    if orphan_cards:
-        for card in orphan_cards:
-            card.folder_id = folder.id
-        created = True
+    # Migra cards antigos sem pasta (folder_id=NULL) via UPDATE direto sem carregar linhas em memória.
+    result = db.session.execute(
+        update(Flashcard)
+        .where(Flashcard.user_id == user_id, Flashcard.folder_id.is_(None))
+        .values(folder_id=folder.id)
+    )
+    if result.rowcount:
+        dirty = True
 
-    if created:
+    if dirty:
         db.session.commit()
+
+    if has_request_context():
+        default_cache = g.setdefault("_default_folder_cache", {})
+        default_cache[user_id] = folder
 
     return folder
 
@@ -129,6 +157,7 @@ def create_folder(
     except IntegrityError as exc:
         db.session.rollback()
         raise FolderError("Já existe uma pasta com esse nome nesse nível.", status_code=409, field="name") from exc
+    invalidate_folder_cache(user_id)
     return folder
 
 
@@ -152,6 +181,7 @@ def rename_folder(user_id: int, folder_id: int, new_name) -> Folder:
     except IntegrityError as exc:
         db.session.rollback()
         raise FolderError("Já existe uma pasta com esse nome nesse nível.", status_code=409, field="name") from exc
+    invalidate_folder_cache(user_id)
     return folder
 
 
@@ -207,6 +237,7 @@ def move_folder(user_id: int, folder_id: int, target_parent_id: int | None) -> F
     except IntegrityError as exc:
         db.session.rollback()
         raise FolderError("Já existe uma pasta com esse nome nesse nível.", status_code=409, field="parent_id") from exc
+    invalidate_folder_cache(user_id)
     return folder
 
 
@@ -267,6 +298,7 @@ def delete_folder(
 
     db.session.delete(folder)
     db.session.commit()
+    invalidate_folder_cache(user_id)
     return {
         "affected_cards": affected_cards,
         "card_action": clean_action,
@@ -276,6 +308,11 @@ def delete_folder(
 
 def list_user_folders(user_id: int) -> list[dict]:
     """Lista todas as pastas do usuário com contagem de cards, mantendo 'Principal' no topo."""
+    if has_request_context():
+        folder_cache = g.get("_folder_list_cache")
+        if isinstance(folder_cache, dict) and user_id in folder_cache:
+            return folder_cache[user_id]
+
     default_folder = ensure_default_folder(user_id)
 
     folders = list(
@@ -301,23 +338,31 @@ def list_user_folders(user_id: int) -> list[dict]:
     roots = by_parent.get(None, [])
     roots.sort(key=lambda f: (0 if f.id == default_folder.id else 1, f.name.lower(), f.id))
 
-    # Calcula total de cards na subárvore (pasta + subpastas) para orientar o modal de exclusão.
+    # Calcula total de cards na subárvore (pasta + subpastas) com proteção contra ciclos.
     subtree_totals: dict[int, int] = {}
 
-    def compute_subtree_total(fid: int) -> int:
+    def compute_subtree_total(fid: int, visiting: set[int]) -> int:
         if fid in subtree_totals:
             return subtree_totals[fid]
+        if fid in visiting:
+            return 0
+        visiting.add(fid)
         total = counts.get(fid, 0)
         for child in by_parent.get(fid, []):
-            total += compute_subtree_total(child.id)
+            total += compute_subtree_total(child.id, visiting)
+        visiting.discard(fid)
         subtree_totals[fid] = total
         return total
 
     ordered: list[dict] = []
+    seen_ids: set[int] = set()
 
     def walk(parent_id: int | None, depth: int) -> None:
         children = roots if parent_id is None else by_parent.get(parent_id, [])
         for item in children:
+            if item.id in seen_ids:
+                continue
+            seen_ids.add(item.id)
             ordered.append(
                 {
                     "id": item.id,
@@ -325,13 +370,18 @@ def list_user_folders(user_id: int) -> list[dict]:
                     "parent_id": item.parent_id,
                     "depth": depth,
                     "card_count": counts.get(item.id, 0),
-                    "subtree_card_count": compute_subtree_total(item.id),
+                    "subtree_card_count": compute_subtree_total(item.id, set()),
                     "is_default": item.id == default_folder.id,
                 }
             )
             walk(item.id, depth + 1)
 
     walk(None, 0)
+
+    if has_request_context():
+        folder_cache = g.setdefault("_folder_list_cache", {})
+        folder_cache[user_id] = ordered
+
     return ordered
 
 

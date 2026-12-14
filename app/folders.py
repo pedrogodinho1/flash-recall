@@ -1,7 +1,7 @@
 from flask import Blueprint, flash, jsonify, redirect, url_for
 from flask_login import current_user, login_required
 
-from app.http_utils import get_payload, wants_json
+from app.http_utils import get_payload, parse_optional_int, wants_json
 from app.services.folder_service import (
     FolderError,
     create_folder,
@@ -15,12 +15,8 @@ folders_bp = Blueprint("folders", __name__, url_prefix="/folders")
 
 
 def _parse_optional_parent_id(raw_value) -> int | None:
-    if raw_value is None or raw_value == "":
-        return None
-    if isinstance(raw_value, bool):
-        raise FolderError("Pasta pai inválida.", status_code=400, field="parent_id")
     try:
-        return int(raw_value)
+        return parse_optional_int(raw_value)
     except (TypeError, ValueError) as exc:
         raise FolderError("Pasta pai inválida.", status_code=400, field="parent_id") from exc
 

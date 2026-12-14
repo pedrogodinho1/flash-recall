@@ -11,6 +11,17 @@ class EmailDeliveryError(Exception):
     """Erro ao configurar ou entregar uma mensagem via SMTP."""
 
 
+def is_email_configured() -> bool:
+    """Verifica se host SMTP e endereço remetente estão definidos na configuração atual."""
+    host = (current_app.config.get("MAIL_SMTP_HOST") or "").strip()
+    from_email = (
+        current_app.config.get("MAIL_FROM_EMAIL")
+        or current_app.config.get("MAIL_SMTP_USERNAME")
+        or ""
+    ).strip()
+    return bool(host and from_email)
+
+
 def _build_password_reset_message(
     *,
     from_name: str,

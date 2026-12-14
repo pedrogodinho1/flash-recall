@@ -1,148 +1,149 @@
+{# Tela de cadastro de nova conta com contador de caracteres e confirmação de senha. #}
 {% extends "base.html" %}
 
 {% block title %}Flash Recall - Criar Conta{% endblock %}
 
 {% block content %}
 <section class="flex flex-1 items-center justify-center py-6">
-  <div class="paper-card w-full max-w-md border-hairline-strong/80 px-7 py-9 sm:px-10 sm:py-10">
-      <h1 class="text-center font-display text-4xl font-semibold tracking-tight text-ink">
-        Criar Conta
-      </h1>
+  <div class="paper-card w-full max-w-md border-hairline-strong/80 px-5 py-8 sm:px-10 sm:py-10">
+    <h1 class="text-center font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+      Criar Conta
+    </h1>
 
-      {% if error %}
-        <div role="alert" class="mt-6 rounded-sm border border-danger/60 bg-paper px-3.5 py-2.5 text-sm text-danger">
-          {{ error }}
+    {% if error %}
+      <div role="alert" class="mt-6 rounded-sm border border-danger/60 bg-paper px-3.5 py-2.5 text-sm text-danger">
+        {{ error }}
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('auth.register') }}" class="mt-7 space-y-5" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div>
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <label for="name" class="editorial-label block text-ink">
+            Nome de usuário
+          </label>
+          <span data-limit-counter="name" class="limit-counter font-mono text-[11px] text-ink-muted">
+            {{ (form_data.name|length) if form_data and form_data.name else 0 }}/{{ max_name_length }}
+          </span>
         </div>
-      {% endif %}
+        <input
+          id="name"
+          name="name"
+          type="text"
+          value="{{ form_data.name if form_data else '' }}"
+          required
+          minlength="2"
+          data-max-length="{{ max_name_length }}"
+          autocomplete="username"
+          placeholder="Seu nome de usuário"
+          class="paper-input {% if error_field == 'name' %}border-danger{% endif %}"
+        >
+        <p data-limit-warning="name" role="alert" hidden class="limit-warning mt-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-circle-exclamation-point h-4 w-4 shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+          <span data-limit-warning-text="name"></span>
+        </p>
+      </div>
 
-      <form method="post" action="{{ url_for('auth.register') }}" class="mt-7 space-y-5" novalidate>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div>
+        <label for="email" class="editorial-label mb-2 block text-ink">
+          E-mail
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          value="{{ form_data.email if form_data else '' }}"
+          required
+          maxlength="255"
+          autocomplete="email"
+          placeholder="voce@exemplo.com"
+          class="paper-input {% if error_field == 'email' %}border-danger{% endif %}"
+        >
+      </div>
 
-        <div>
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <label for="name" class="editorial-label block text-ink">
-              Nome de usuário
-            </label>
-            <span data-limit-counter="name" class="limit-counter font-mono text-[11px] text-ink-muted">
-              {{ (form_data.name|length) if form_data and form_data.name else 0 }}/{{ max_name_length }}
+      <div>
+        <label for="password" class="editorial-label mb-2 block text-ink">
+          Senha
+        </label>
+        <div class="relative">
+          <input
+            id="password"
+            name="password"
+            type="password"
+            required
+            minlength="8"
+            maxlength="128"
+            autocomplete="new-password"
+            placeholder="Mínimo de 8 caracteres"
+            class="paper-input pr-10 {% if error_field == 'password' %}border-danger{% endif %}"
+          >
+          <button
+            type="button"
+            data-password-toggle="password"
+            data-visible="false"
+            aria-pressed="false"
+            aria-label="Mostrar senha"
+            class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-ink-muted transition-colors duration-150 hover:text-ink"
+          >
+            <span class="eye-toggle-stage" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-closed eye-icon eye-icon-closed"><path d="m15 18-.722-3.25"/><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m20 15-1.726-2.05"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/></svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye eye-icon eye-icon-open"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
             </span>
-          </div>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label for="password_confirm" class="editorial-label mb-2 block text-ink">
+          Confirmar senha
+        </label>
+        <div class="relative">
           <input
-            id="name"
-            name="name"
-            type="text"
-            value="{{ form_data.name if form_data else '' }}"
+            id="password_confirm"
+            name="password_confirm"
+            type="password"
             required
-            minlength="2"
-            data-max-length="{{ max_name_length }}"
-            autocomplete="username"
-            placeholder="Seu nome de usuário"
-            class="paper-input {% if error_field == 'name' %}border-danger{% endif %}"
+            minlength="8"
+            maxlength="128"
+            autocomplete="new-password"
+            placeholder="Repita a senha"
+            class="paper-input pr-10 {% if error_field == 'password_confirm' %}border-danger{% endif %}"
           >
-          <p data-limit-warning="name" role="alert" hidden class="limit-warning mt-1.5">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-circle-exclamation-point h-4 w-4 shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
-            <span data-limit-warning-text="name"></span>
-          </p>
-        </div>
-
-        <div>
-          <label for="email" class="editorial-label mb-2 block text-ink">
-            E-mail
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            value="{{ form_data.email if form_data else '' }}"
-            required
-            maxlength="255"
-            autocomplete="email"
-            placeholder="voce@exemplo.com"
-            class="paper-input {% if error_field == 'email' %}border-danger{% endif %}"
+          <button
+            type="button"
+            data-password-toggle="password_confirm"
+            data-visible="false"
+            aria-pressed="false"
+            aria-label="Mostrar confirmação de senha"
+            class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-ink-muted transition-colors duration-150 hover:text-ink"
           >
+            <span class="eye-toggle-stage" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-closed eye-icon eye-icon-closed"><path d="m15 18-.722-3.25"/><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m20 15-1.726-2.05"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/></svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye eye-icon eye-icon-open"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+            </span>
+          </button>
         </div>
+      </div>
 
-        <div>
-          <label for="password" class="editorial-label mb-2 block text-ink">
-            Senha
-          </label>
-          <div class="relative">
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              minlength="8"
-              maxlength="128"
-              autocomplete="new-password"
-              placeholder="Mínimo de 8 caracteres"
-              class="paper-input pr-10 {% if error_field == 'password' %}border-danger{% endif %}"
-            >
-            <button
-              type="button"
-              data-password-toggle="password"
-              data-visible="false"
-              aria-pressed="false"
-              aria-label="Mostrar senha"
-              class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-ink-muted transition-colors duration-150 hover:text-ink"
-            >
-              <span class="eye-toggle-stage" aria-hidden="true">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-closed eye-icon eye-icon-closed"><path d="m15 18-.722-3.25"/><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m20 15-1.726-2.05"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/></svg>
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye eye-icon eye-icon-open"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-              </span>
-            </button>
-          </div>
-        </div>
+      <button
+        type="submit"
+        class="btn-primary w-full py-2.5 text-xs font-semibold uppercase tracking-[0.18em]"
+      >
+        Criar Conta
+      </button>
+    </form>
 
-        <div>
-          <label for="password_confirm" class="editorial-label mb-2 block text-ink">
-            Confirmar senha
-          </label>
-          <div class="relative">
-            <input
-              id="password_confirm"
-              name="password_confirm"
-              type="password"
-              required
-              minlength="8"
-              maxlength="128"
-              autocomplete="new-password"
-              placeholder="Repita a senha"
-              class="paper-input pr-10 {% if error_field == 'password_confirm' %}border-danger{% endif %}"
-            >
-            <button
-              type="button"
-              data-password-toggle="password_confirm"
-              data-visible="false"
-              aria-pressed="false"
-              aria-label="Mostrar confirmação de senha"
-              class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-ink-muted transition-colors duration-150 hover:text-ink"
-            >
-              <span class="eye-toggle-stage" aria-hidden="true">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-closed eye-icon eye-icon-closed"><path d="m15 18-.722-3.25"/><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m20 15-1.726-2.05"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/></svg>
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye eye-icon eye-icon-open"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-              </span>
-            </button>
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          class="btn-primary w-full py-2.5 text-xs font-semibold uppercase tracking-[0.18em]"
-        >
-          Criar Conta
-        </button>
-      </form>
-
-      <p class="mt-7 text-center text-sm text-ink-muted">
-        Já tem uma conta?
-        <a
-          href="{{ url_for('auth.login') }}"
-          class="font-medium text-ink underline underline-offset-4 transition-colors duration-150 hover:text-ink-muted"
-        >
-          Entrar
-        </a>
-      </p>
+    <p class="mt-7 text-center text-sm text-ink-muted">
+      Já tem uma conta?
+      <a
+        href="{{ url_for('auth.login') }}"
+        class="font-medium text-ink underline underline-offset-4 transition-colors duration-150 hover:text-ink-muted"
+      >
+        Entrar
+      </a>
+    </p>
   </div>
 </section>
 {% endblock %}

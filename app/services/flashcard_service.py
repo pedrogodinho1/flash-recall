@@ -8,7 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.http_utils import as_str, escape_like
 from app.models import Flashcard
-from app.services.folder_service import FolderError, ensure_default_folder, get_user_folder
+from app.services.folder_service import (
+    FolderError,
+    ensure_default_folder,
+    get_user_folder,
+    invalidate_folder_cache,
+)
 
 DEFAULT_CARD_COLOR = "#FAF7F0"
 CARDS_PER_PAGE = 20
@@ -235,6 +240,7 @@ def create_flashcard(
             status_code=409,
             field="title",
         ) from exc
+    invalidate_folder_cache(user_id)
     return card
 
 
@@ -280,6 +286,7 @@ def update_flashcard(
             status_code=409,
             field="title",
         ) from exc
+    invalidate_folder_cache(user_id)
     return card
 
 
@@ -287,6 +294,7 @@ def delete_flashcard(user_id: int, card_id: int) -> None:
     card = get_user_flashcard(user_id, card_id)
     db.session.delete(card)
     db.session.commit()
+    invalidate_folder_cache(user_id)
 
 
 @dataclass(frozen=True)
@@ -340,10 +348,6 @@ def paginate_user_flashcards(
     if folder_id is not None:
         base_filters.append(Flashcard.folder_id == folder_id)
 
-    # Verifica se existem cards neste escopo (todos ou pasta ativa) antes do filtro de busca.
-    any_id = db.session.scalar(select(Flashcard.id).where(*base_filters).limit(1))
-    has_any_cards = any_id is not None
-
     filters = list(base_filters)
     if clean_search:
         # Escapa curingas LIKE (% e _) para pesquisar literalmente o texto digitado.
@@ -357,20 +361,32 @@ def paginate_user_flashcards(
         order_clauses = (Flashcard.created_at.desc(), Flashcard.id.desc())
 
     total = db.session.scalar(select(func.count(Flashcard.id)).where(*filters)) or 0
+
+    # Evita consulta redundante: sem filtro de busca (ou quando há resultados), total > 0 já responde.
+    if total > 0:
+        has_any_cards = True
+    elif clean_search:
+        has_any_cards = db.session.scalar(select(Flashcard.id).where(*base_filters).limit(1)) is not None
+    else:
+        has_any_cards = False
+
     total_pages = max(1, math.ceil(total / per_page))
     # Garante que páginas fora do intervalo (ex.: após excluir o 21º card) caiam na última válida.
     safe_page = min(max(1, page), total_pages)
     offset = (safe_page - 1) * per_page
 
-    items = list(
-        db.session.scalars(
-            select(Flashcard)
-            .where(*filters)
-            .order_by(*order_clauses)
-            .limit(per_page)
-            .offset(offset)
-        ).all()
-    )
+    if total == 0:
+        items: list[Flashcard] = []
+    else:
+        items = list(
+            db.session.scalars(
+                select(Flashcard)
+                .where(*filters)
+                .order_by(*order_clauses)
+                .limit(per_page)
+                .offset(offset)
+            ).all()
+        )
 
     return FlashcardPage(
         items=items,

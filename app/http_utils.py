@@ -1,4 +1,4 @@
-from flask import request
+from flask import current_app, request
 
 
 def wants_json() -> bool:
@@ -32,6 +32,15 @@ def parse_bool(value, default: bool = False) -> bool:
     return bool(value)
 
 
+def parse_optional_int(value) -> int | None:
+    """Converte um ID opcional para int rejeitando booleanos (True/False) e formatos inválidos."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        raise ValueError("Valor booleano não é um inteiro válido.")
+    return int(value)
+
+
 def as_str(value) -> str:
     """Garante string para entradas de usuário, evitando AttributeError em payloads JSON malformados."""
     return value if isinstance(value, str) else ""
@@ -40,3 +49,13 @@ def as_str(value) -> str:
 def escape_like(value: str) -> str:
     """Escapa curingas SQL LIKE (%, _ e \\) para buscas literais seguras."""
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def get_client_ip() -> str:
+    """Retorna o endereço IP remoto da requisição atual para chaves de rate limiting."""
+    return request.remote_addr or "unknown"
+
+
+def is_rate_limit_enabled() -> bool:
+    """Indica se o limitador de tentativas está ativo na configuração atual do app."""
+    return bool(current_app.config.get("RATE_LIMIT_ENABLED", True))

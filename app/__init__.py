@@ -1,8 +1,10 @@
 import os
+import time
 
-from flask import Flask, flash, jsonify, redirect, request, url_for
-from flask_login import current_user
+from flask import Flask, flash, g, jsonify, redirect, render_template, request, session, url_for
+from flask_login import current_user, logout_user
 from flask_wtf.csrf import CSRFError
+from werkzeug.exceptions import HTTPException
 
 from app.config import Config, DEFAULT_DEV_SECRET_KEY
 from app.extensions import csrf, db, login_manager, migrate
@@ -70,9 +72,34 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     # Filtro Jinja para ajustar automaticamente a cor da tinta em cards com fundo escuro.
     app.jinja_env.filters["is_dark_color"] = is_dark_color
 
+    def _enforce_session_lifetime() -> None:
+        if not current_user.is_authenticated:
+            return
+
+        max_age = app.permanent_session_lifetime.total_seconds()
+        started_at = session.get("session_started_at")
+        now = time.time()
+
+        if isinstance(started_at, (int, float)):
+            if now - started_at > max_age:
+                logout_user()
+                session.clear()
+                return
+        else:
+            # Sessão restaurada via cookie "Manter conectado" (também limitado a 7 dias).
+            session.permanent = True
+            session["session_started_at"] = int(now)
+
+    # Impõe expiração absoluta de 7 dias para sessões autenticadas.
+    @app.before_request
+    def enforce_session_lifetime():
+        _enforce_session_lifetime()
+
     # Disponibiliza as pastas do usuário para o menu lateral em todas as páginas autenticadas.
     @app.context_processor
     def inject_sidebar_folders():
+        if getattr(g, "_rendering_error_page", False):
+            return {"sidebar_folders": [], "max_folder_name_length": MAX_FOLDER_NAME_LENGTH}
         if current_user.is_authenticated:
             return {
                 "sidebar_folders": list_user_folders(current_user.id),
@@ -91,12 +118,26 @@ def create_app(config_overrides: dict | None = None) -> Flask:
         )
         response.headers.setdefault("Content-Security-Policy", _CONTENT_SECURITY_POLICY)
 
-        # Impede cache em navegador para páginas autenticadas e endpoints sensíveis de auth.
-        if current_user.is_authenticated or request.path.startswith("/auth/"):
+        # Impede cache em navegador para páginas autenticadas, endpoints de auth e telas de erro.
+        is_error_page = getattr(g, "_rendering_error_page", False)
+        if is_error_page or request.path.startswith("/auth/") or current_user.is_authenticated:
             response.headers["Cache-Control"] = "no-store, max-age=0"
             response.headers["Pragma"] = "no-cache"
 
         return response
+
+    def _render_error_response(code: int, json_message: str):
+        if wants_json():
+            return jsonify({"error": json_message, "code": code}), code
+
+        g._rendering_error_page = True
+        try:
+            _enforce_session_lifetime()
+            is_auth = bool(current_user.is_authenticated)
+        except Exception:
+            is_auth = False
+
+        return render_template("error.html", codigo=code, is_authenticated=is_auth), code
 
     @app.errorhandler(CSRFError)
     def handle_csrf_error(_error):
@@ -109,7 +150,18 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     def handle_payload_too_large(_error):
         if wants_json():
             return jsonify({"error": "Requisição excede o tamanho máximo permitido."}), 413
-        flash("Os dados enviados excedem o tamanho máximo permitido.", "error")
-        return redirect(url_for("main.index") if current_user.is_authenticated else url_for("auth.login"))
+        return _render_error_response(413, "Requisição excede o tamanho máximo permitido.")
+
+    @app.errorhandler(HTTPException)
+    def handle_http_exception(error: HTTPException):
+        code = error.code or 500
+        return _render_error_response(code, error.description or "Ocorreu um erro na requisição.")
+
+    @app.errorhandler(500)
+    def handle_internal_error(error):
+        # Reverte transações pendentes antes de renderizar a tela de erro para não contaminar a sessão do banco.
+        db.session.rollback()
+        app.logger.exception("Erro interno não tratado: %s", error)
+        return _render_error_response(500, "Erro interno no servidor.")
 
     return app

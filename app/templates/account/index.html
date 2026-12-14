@@ -515,9 +515,9 @@
   aria-modal="true"
   aria-labelledby="delete-account-modal-title"
   {% if not deleting_account %}hidden{% endif %}
-  class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+  class="modal-backdrop fixed inset-0 z-40 flex items-center justify-center overflow-y-auto px-4 py-6"
 >
-  <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+  <div class="paper-card my-auto w-full max-w-md border-hairline-strong p-6 sm:p-7">
     <div class="flex items-center justify-between gap-3">
       <h2 id="delete-account-modal-title" class="font-display text-2xl font-semibold text-ink">
         Excluir conta

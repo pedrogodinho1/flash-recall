@@ -1,7 +1,7 @@
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from app.http_utils import as_str, get_payload, parse_bool, wants_json
+from app.http_utils import as_str, get_payload, parse_bool, parse_optional_int, wants_json
 from app.services.flashcard_service import (
     DEFAULT_BORDER_RADIUS,
     DEFAULT_CARD_COLOR,
@@ -30,12 +30,8 @@ def _parse_border_flag(payload: dict) -> bool:
 
 
 def _parse_optional_folder_id(raw_value) -> int | None:
-    if raw_value is None or raw_value == "":
-        return None
-    if isinstance(raw_value, bool):
-        raise FlashcardError("Pasta inválida.", status_code=400, field="folder_id")
     try:
-        return int(raw_value)
+        return parse_optional_int(raw_value)
     except (TypeError, ValueError) as exc:
         raise FlashcardError("Pasta inválida.", status_code=400, field="folder_id") from exc
 

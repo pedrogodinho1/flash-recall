@@ -1,3 +1,4 @@
+{# Editor de criação e edição de flashcards com pré-visualização em tempo real de cores, borda e arredondamento. #}
 {% extends "base.html" %}
 {% set is_edit = mode == 'edit' %}
 
@@ -89,7 +90,7 @@
 
     {# Campos de nome do card e seleção/criação rápida de pasta no cabeçalho do formulário. #}
     <div class="mx-auto max-w-2xl border-t border-hairline pt-5 pb-2">
-      <div class="grid items-center justify-center gap-x-3 gap-y-2 sm:grid-cols-[auto_minmax(0,28rem)]">
+      <div class="grid grid-cols-1 items-center gap-x-3 gap-y-2 sm:grid-cols-[auto_minmax(0,28rem)] sm:justify-center">
         <label for="title" class="editorial-label shrink-0 text-ink sm:text-right">
           {{ 'Nome do card:' if is_edit else 'Adicione um card:' }}
         </label>
@@ -179,9 +180,10 @@
         <div
           id="front-card-preview"
           data-card-preview
+          data-dark="{{ 'true' if form_data.front_color|is_dark_color else 'false' }}"
           data-bordered="{{ 'true' if form_data.has_border else 'false' }}"
-          style="border-radius: {{ form_data.border_radius }}px;"
-          class="card-surface flex min-h-[245px] flex-col justify-between p-6"
+          style="background-color: {{ form_data.front_color }}; border-radius: {{ form_data.border_radius }}px;"
+          class="card-surface flex min-h-[245px] flex-col justify-between p-5 sm:p-6"
         >
           <div class="flex flex-1 flex-col">
             <div class="mb-2.5 flex items-center justify-between gap-2">
@@ -219,9 +221,10 @@
         <div
           id="back-card-preview"
           data-card-preview
+          data-dark="{{ 'true' if form_data.back_color|is_dark_color else 'false' }}"
           data-bordered="{{ 'true' if form_data.has_border else 'false' }}"
-          style="border-radius: {{ form_data.border_radius }}px;"
-          class="card-surface flex min-h-[245px] flex-col justify-between p-6"
+          style="background-color: {{ form_data.back_color }}; border-radius: {{ form_data.border_radius }}px;"
+          class="card-surface flex min-h-[245px] flex-col justify-between p-5 sm:p-6"
         >
           <div class="flex flex-1 flex-col">
             <div class="mb-2.5 flex items-center justify-between gap-2">

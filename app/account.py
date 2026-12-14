@@ -1,9 +1,9 @@
 import time
 
-from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, session, url_for
-from flask_login import current_user, login_required, logout_user
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_required, login_user, logout_user
 
-from app.http_utils import as_str, get_payload, wants_json
+from app.http_utils import as_str, get_payload, is_rate_limit_enabled, wants_json
 from app.services.auth_service import (
     MAX_EMAIL_LENGTH,
     MAX_NAME_LENGTH,
@@ -23,18 +23,18 @@ from app.services.auth_service import (
     validate_username,
     verify_user_password,
 )
+from app.services.folder_service import invalidate_folder_cache
 from app.services.rate_limiter import auth_limiter
 
 account_bp = Blueprint("account", __name__, url_prefix="/account")
 
+# Autorização temporária em sessão para a troca de senha em duas etapas (uso único, expira em 5 min).
 _PASSWORD_VERIFIED_SESSION_KEY = "account_password_verified"
 _PASSWORD_VERIFY_TTL_SECONDS = 300
 _PASSWORD_VERIFY_WINDOW_SECONDS = 300
 _PASSWORD_VERIFY_MAX_ATTEMPTS = 10
-
-
-def _rate_limit_enabled() -> bool:
-    return bool(current_app.config.get("RATE_LIMIT_ENABLED", True))
+_AVAILABILITY_WINDOW_SECONDS = 60
+_AVAILABILITY_MAX_REQUESTS = 60
 
 
 def _has_valid_password_verification(user_id: int) -> bool:
@@ -128,6 +128,14 @@ def change_username():
 @account_bp.get("/username/availability")
 @login_required
 def username_availability():
+    rate_key = f"avail:username:user:{current_user.id}"
+    if is_rate_limit_enabled() and auth_limiter.is_limited(
+        rate_key, _AVAILABILITY_MAX_REQUESTS, _AVAILABILITY_WINDOW_SECONDS
+    ):
+        return jsonify({"error": "Muitas verificações em sequência. Aguarde um momento."}), 429
+    if is_rate_limit_enabled():
+        auth_limiter.record(rate_key, _AVAILABILITY_WINDOW_SECONDS)
+
     raw_name = request.args.get("name", "")
     try:
         clean_name = validate_username(raw_name)
@@ -208,6 +216,14 @@ def change_email():
 @account_bp.get("/email/availability")
 @login_required
 def email_availability():
+    rate_key = f"avail:email:user:{current_user.id}"
+    if is_rate_limit_enabled() and auth_limiter.is_limited(
+        rate_key, _AVAILABILITY_MAX_REQUESTS, _AVAILABILITY_WINDOW_SECONDS
+    ):
+        return jsonify({"error": "Muitas verificações em sequência. Aguarde um momento."}), 429
+    if is_rate_limit_enabled():
+        auth_limiter.record(rate_key, _AVAILABILITY_WINDOW_SECONDS)
+
     raw_email = request.args.get("email", "")
     try:
         normalized_email = validate_email(raw_email)
@@ -256,7 +272,7 @@ def email_availability():
 @login_required
 def verify_password():
     rate_key = f"password_verify:user:{current_user.id}"
-    if _rate_limit_enabled() and auth_limiter.is_limited(
+    if is_rate_limit_enabled() and auth_limiter.is_limited(
         rate_key, _PASSWORD_VERIFY_MAX_ATTEMPTS, _PASSWORD_VERIFY_WINDOW_SECONDS
     ):
         message = "Muitas tentativas incorretas. Aguarde alguns minutos e tente novamente."
@@ -280,7 +296,7 @@ def verify_password():
         verify_user_password(current_user, payload.get("current_password", ""))
     except AuthError as err:
         session.pop(_PASSWORD_VERIFIED_SESSION_KEY, None)
-        if _rate_limit_enabled():
+        if is_rate_limit_enabled():
             auth_limiter.record(rate_key, _PASSWORD_VERIFY_WINDOW_SECONDS)
         if wants_json():
             return jsonify({"verified": False, "error": err.message, "field": err.field}), err.status_code
@@ -297,7 +313,7 @@ def verify_password():
             err.status_code,
         )
 
-    if _rate_limit_enabled():
+    if is_rate_limit_enabled():
         auth_limiter.reset(rate_key)
 
     session[_PASSWORD_VERIFIED_SESSION_KEY] = {
@@ -321,10 +337,35 @@ def change_password():
     verified = _has_valid_password_verification(current_user.id)
 
     if not verified and "current_password" in payload:
+        # Aplica o mesmo limite de tentativas da etapa 1 para evitar bypass via POST direto.
+        rate_key = f"password_verify:user:{current_user.id}"
+        if is_rate_limit_enabled() and auth_limiter.is_limited(
+            rate_key, _PASSWORD_VERIFY_MAX_ATTEMPTS, _PASSWORD_VERIFY_WINDOW_SECONDS
+        ):
+            message = "Muitas tentativas incorretas. Aguarde alguns minutos e tente novamente."
+            if wants_json():
+                return jsonify({"error": message, "field": "current_password"}), 429
+            return (
+                render_template(
+                    "account/index.html",
+                    **_account_context(
+                        editing_password=True,
+                        password_step="verify",
+                        password_error=message,
+                        password_error_field="current_password",
+                    ),
+                ),
+                429,
+            )
+
         try:
             verify_user_password(current_user, payload.get("current_password", ""))
             verified = True
+            if is_rate_limit_enabled():
+                auth_limiter.reset(rate_key)
         except AuthError as err:
+            if is_rate_limit_enabled():
+                auth_limiter.record(rate_key, _PASSWORD_VERIFY_WINDOW_SECONDS)
             if wants_json():
                 return jsonify({"error": err.message, "field": err.field}), err.status_code
             return (
@@ -357,9 +398,10 @@ def change_password():
             403,
         )
 
+    user = current_user._get_current_object()
     try:
         update_password(
-            current_user,
+            user,
             new_password=payload.get("new_password", ""),
             password_confirm=payload.get("password_confirm", ""),
         )
@@ -379,8 +421,13 @@ def change_password():
             err.status_code,
         )
 
-    # Invalida a autorização temporária imediatamente após a troca concluída.
+    # Invalida a autorização temporária e renova a sessão atual com a instância real do User
+    # (nunca o LocalProxy current_user) para revogar cookies antigos em outros dispositivos.
     session.pop(_PASSWORD_VERIFIED_SESSION_KEY, None)
+    session.permanent = True
+    session.setdefault("session_started_at", int(time.time()))
+    keep_remembered = "remember_token" in request.cookies
+    login_user(user, remember=keep_remembered)
 
     if wants_json():
         return jsonify({"status": "ok"}), 200
@@ -406,7 +453,7 @@ def switch_account():
 @login_required
 def delete_account():
     rate_key = f"account_delete:user:{current_user.id}"
-    if _rate_limit_enabled() and auth_limiter.is_limited(
+    if is_rate_limit_enabled() and auth_limiter.is_limited(
         rate_key, _PASSWORD_VERIFY_MAX_ATTEMPTS, _PASSWORD_VERIFY_WINDOW_SECONDS
     ):
         message = "Muitas tentativas incorretas. Aguarde alguns minutos e tente novamente."
@@ -421,10 +468,11 @@ def delete_account():
         )
 
     payload = get_payload()
+    user_id = current_user.id
     try:
         delete_user_account(current_user, payload.get("password", ""))
     except AuthError as err:
-        if _rate_limit_enabled():
+        if is_rate_limit_enabled():
             auth_limiter.record(rate_key, _PASSWORD_VERIFY_WINDOW_SECONDS)
         if wants_json():
             return jsonify({"error": err.message, "field": "password"}), err.status_code
@@ -436,9 +484,10 @@ def delete_account():
             err.status_code,
         )
 
-    if _rate_limit_enabled():
+    if is_rate_limit_enabled():
         auth_limiter.reset(rate_key)
 
+    invalidate_folder_cache(user_id)
     logout_user()
     session.clear()
     if wants_json():

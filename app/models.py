@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import hashlib
 
 from flask_login import UserMixin
 from sqlalchemy import (
@@ -13,7 +14,7 @@ from sqlalchemy import (
     func,
     true,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
@@ -48,11 +49,24 @@ class User(UserMixin, db.Model):
         Index("uq_users_name_lower", func.lower(name), unique=True),
     )
 
+    @validates("email")
+    def _normalize_email_field(self, _key: str, value: str) -> str:
+        # Mantém e-mails sempre em minúsculas no banco para garantir uso consistente do índice único.
+        return value.strip().lower() if isinstance(value, str) else value
+
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
 
     def check_password(self, password: str) -> bool:
         return check_password_hash(self.password_hash, password)
+
+    def session_token(self) -> str:
+        """Impressão digital derivada do hash de senha para invalidar sessões ao trocar a senha."""
+        return hashlib.sha256((self.password_hash or "").encode("utf-8")).hexdigest()[:16]
+
+    def get_id(self) -> str:
+        # Vincula o identificador de sessão do Flask-Login à senha atual (revoga cookies antigos ao alterar a senha).
+        return f"{self.id}:{self.session_token()}"
 
     def __repr__(self) -> str:
         return f"<User {self.email}>"

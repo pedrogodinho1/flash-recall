@@ -1,8 +1,17 @@
+import time
+
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf.csrf import generate_csrf
 
-from app.http_utils import as_str, get_payload, parse_bool, wants_json
+from app.http_utils import (
+    as_str,
+    get_client_ip,
+    get_payload,
+    is_rate_limit_enabled,
+    parse_bool,
+    wants_json,
+)
 from app.services.auth_service import (
     MAX_NAME_LENGTH,
     MAX_PASSWORD_LENGTH,
@@ -19,7 +28,11 @@ from app.services.auth_service import (
     validate_email,
     verify_password_reset_token,
 )
-from app.services.email_service import EmailDeliveryError, send_password_reset_email
+from app.services.email_service import (
+    EmailDeliveryError,
+    is_email_configured,
+    send_password_reset_email,
+)
 from app.services.rate_limiter import auth_limiter
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -33,14 +46,8 @@ _REGISTER_MAX_PER_IP = 15
 _FORGOT_WINDOW_SECONDS = 900
 _FORGOT_MAX_PER_IP = 10
 _FORGOT_MAX_PER_EMAIL = 5
-
-
-def _client_ip() -> str:
-    return request.remote_addr or "unknown"
-
-
-def _rate_limit_enabled() -> bool:
-    return bool(current_app.config.get("RATE_LIMIT_ENABLED", True))
+_RESET_WINDOW_SECONDS = 900
+_RESET_MAX_PER_IP = 20
 
 
 @auth_bp.get("/csrf-token")
@@ -65,8 +72,8 @@ def register():
     safe_name = as_str(payload.get("name", ""))
     safe_email = as_str(payload.get("email", ""))
 
-    ip_key = f"register:ip:{_client_ip()}"
-    if _rate_limit_enabled() and auth_limiter.is_limited(
+    ip_key = f"register:ip:{get_client_ip()}"
+    if is_rate_limit_enabled() and auth_limiter.is_limited(
         ip_key, _REGISTER_MAX_PER_IP, _REGISTER_WINDOW_SECONDS
     ):
         message = "Muitas tentativas de cadastro. Aguarde alguns minutos e tente novamente."
@@ -92,7 +99,7 @@ def register():
             password_confirm=password_confirm,
         )
     except AuthError as err:
-        if _rate_limit_enabled():
+        if is_rate_limit_enabled():
             auth_limiter.record(ip_key, _REGISTER_WINDOW_SECONDS)
         if wants_json():
             return jsonify({"error": err.message, "field": err.field}), err.status_code
@@ -108,11 +115,13 @@ def register():
             err.status_code,
         )
 
-    if _rate_limit_enabled():
+    if is_rate_limit_enabled():
         auth_limiter.record(ip_key, _REGISTER_WINDOW_SECONDS)
 
     # Limpa qualquer estado anônimo anterior antes de iniciar sessão autenticada (anti-session fixation).
     session.clear()
+    session.permanent = True
+    session["session_started_at"] = int(time.time())
     login_user(user)
     if wants_json():
         return jsonify({"user": serialize_user(user)}), 201
@@ -142,11 +151,11 @@ def login():
     safe_next = next_url if is_safe_redirect_url(next_url, request.host_url) else None
     remember = parse_bool(payload.get("remember"), default=False)
 
-    ip = _client_ip()
+    ip = get_client_ip()
     ip_key = f"login:ip:{ip}"
     account_key = f"login:acct:{ip}:{normalized_email}"
 
-    if _rate_limit_enabled() and (
+    if is_rate_limit_enabled() and (
         auth_limiter.is_limited(ip_key, _LOGIN_MAX_PER_IP, _LOGIN_WINDOW_SECONDS)
         or (
             normalized_email
@@ -172,7 +181,7 @@ def login():
             password=payload.get("password", ""),
         )
     except AuthError as err:
-        if _rate_limit_enabled():
+        if is_rate_limit_enabled():
             auth_limiter.record(ip_key, _LOGIN_WINDOW_SECONDS)
             if normalized_email:
                 auth_limiter.record(account_key, _LOGIN_WINDOW_SECONDS)
@@ -189,10 +198,12 @@ def login():
             err.status_code,
         )
 
-    if _rate_limit_enabled() and normalized_email:
+    if is_rate_limit_enabled() and normalized_email:
         auth_limiter.reset(account_key)
 
     session.clear()
+    session.permanent = True
+    session["session_started_at"] = int(time.time())
     login_user(user, remember=remember)
     destination = safe_next or url_for("main.index")
 
@@ -254,11 +265,11 @@ def forgot_password():
             err.status_code,
         )
 
-    ip = _client_ip()
+    ip = get_client_ip()
     ip_key = f"forgot:ip:{ip}"
     email_key = f"forgot:email:{normalized_email}"
 
-    if _rate_limit_enabled() and (
+    if is_rate_limit_enabled() and (
         auth_limiter.is_limited(ip_key, _FORGOT_MAX_PER_IP, _FORGOT_WINDOW_SECONDS)
         or auth_limiter.is_limited(email_key, _FORGOT_MAX_PER_EMAIL, _FORGOT_WINDOW_SECONDS)
     ):
@@ -274,9 +285,26 @@ def forgot_password():
             429,
         )
 
-    if _rate_limit_enabled():
+    if is_rate_limit_enabled():
         auth_limiter.record(ip_key, _FORGOT_WINDOW_SECONDS)
         auth_limiter.record(email_key, _FORGOT_WINDOW_SECONDS)
+
+    # Verifica configuração SMTP antes de consultar o usuário para não vazar se o e-mail existe.
+    if not is_email_configured():
+        error_msg = (
+            "Não foi possível enviar o e-mail de redefinição no momento. "
+            "Verifique a configuração SMTP ou tente novamente mais tarde."
+        )
+        if wants_json():
+            return jsonify({"error": error_msg}), 503
+        return (
+            render_template(
+                "auth/forgot_password.html",
+                error=error_msg,
+                form_data={"email": raw_email},
+            ),
+            503,
+        )
 
     user = find_user_by_email(normalized_email)
     if user is not None:
@@ -326,17 +354,38 @@ def forgot_password():
 def reset_password(token: str):
     expiration_minutes = max(1, int(current_app.config.get("PASSWORD_RESET_EXPIRATION_MINUTES") or 30))
     max_age_seconds = expiration_minutes * 60
-    user = verify_password_reset_token(
-        token=token,
-        secret_key=current_app.config["SECRET_KEY"],
-        max_age_seconds=max_age_seconds,
-    )
 
     base_ctx = {
         "token": token,
         "min_password_length": MIN_PASSWORD_LENGTH,
         "max_password_length": MAX_PASSWORD_LENGTH,
     }
+
+    if request.method == "POST":
+        reset_ip_key = f"reset:ip:{get_client_ip()}"
+        if is_rate_limit_enabled() and auth_limiter.is_limited(
+            reset_ip_key, _RESET_MAX_PER_IP, _RESET_WINDOW_SECONDS
+        ):
+            rate_msg = "Muitas tentativas de redefinição de senha. Aguarde alguns minutos e tente novamente."
+            if wants_json():
+                return jsonify({"error": rate_msg}), 429
+            return (
+                render_template(
+                    "auth/reset_password.html",
+                    token_invalid=False,
+                    error=rate_msg,
+                    **base_ctx,
+                ),
+                429,
+            )
+        if is_rate_limit_enabled():
+            auth_limiter.record(reset_ip_key, _RESET_WINDOW_SECONDS)
+
+    user = verify_password_reset_token(
+        token=token,
+        secret_key=current_app.config["SECRET_KEY"],
+        max_age_seconds=max_age_seconds,
+    )
 
     if user is None:
         invalid_msg = (
