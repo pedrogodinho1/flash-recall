@@ -1,6 +1,9 @@
+import hashlib
+import hmac
 import re
 from urllib.parse import urljoin, urlparse
 
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -10,6 +13,7 @@ from app.http_utils import as_str
 from app.models import Flashcard, Folder, User
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_PASSWORD_RESET_SALT = "flash-recall-password-reset"
 MIN_NAME_LENGTH = 2
 MAX_NAME_LENGTH = 50
 MAX_EMAIL_LENGTH = 255
@@ -229,6 +233,83 @@ def update_password(user: User, new_password, password_confirm) -> User:
             status_code=400,
             field="new_password",
         )
+
+    user.set_password(raw_new)
+    db.session.commit()
+    return user
+
+
+def _password_fingerprint(password_hash: str) -> str:
+    """Impressão digital curta do hash atual para invalidar o token assim que a senha mudar."""
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:24]
+
+
+def find_user_by_email(email) -> User | None:
+    normalized_email = normalize_email(email)
+    if not normalized_email:
+        return None
+    return db.session.scalar(select(User).where(func.lower(User.email) == normalized_email))
+
+
+def generate_password_reset_token(user: User, secret_key: str) -> str:
+    serializer = URLSafeTimedSerializer(secret_key)
+    payload = {
+        "uid": user.id,
+        "fp": _password_fingerprint(user.password_hash),
+    }
+    return serializer.dumps(payload, salt=_PASSWORD_RESET_SALT)
+
+
+def verify_password_reset_token(
+    token: str,
+    secret_key: str,
+    max_age_seconds: int,
+) -> User | None:
+    if not isinstance(token, str) or not token.strip():
+        return None
+
+    serializer = URLSafeTimedSerializer(secret_key)
+    try:
+        data = serializer.loads(
+            token,
+            salt=_PASSWORD_RESET_SALT,
+            max_age=max_age_seconds,
+        )
+    except (BadSignature, SignatureExpired, TypeError, ValueError):
+        return None
+
+    if not isinstance(data, dict):
+        return None
+
+    uid = data.get("uid")
+    fp = data.get("fp")
+    if not isinstance(uid, int) or not isinstance(fp, str):
+        return None
+
+    user = db.session.get(User, uid)
+    if user is None:
+        return None
+
+    if not hmac.compare_digest(_password_fingerprint(user.password_hash), fp):
+        return None
+
+    return user
+
+
+def reset_user_password(user: User, new_password, password_confirm) -> User:
+    """Redefine a senha via link de recuperação com validação de tamanho e confirmação."""
+    raw_new = as_str(new_password)
+    raw_confirm = as_str(password_confirm)
+
+    if len(raw_new) < MIN_PASSWORD_LENGTH or len(raw_new) > MAX_PASSWORD_LENGTH:
+        raise AuthError(
+            f"A nova senha deve ter entre {MIN_PASSWORD_LENGTH} e {MAX_PASSWORD_LENGTH} caracteres.",
+            status_code=400,
+            field="password",
+        )
+
+    if raw_new != raw_confirm:
+        raise AuthError("As senhas não conferem.", status_code=400, field="password_confirm")
 
     user.set_password(raw_new)
     db.session.commit()

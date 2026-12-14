@@ -5,23 +5,34 @@ from flask_wtf.csrf import generate_csrf
 from app.http_utils import as_str, get_payload, parse_bool, wants_json
 from app.services.auth_service import (
     MAX_NAME_LENGTH,
+    MAX_PASSWORD_LENGTH,
+    MIN_PASSWORD_LENGTH,
     AuthError,
     authenticate_user,
+    find_user_by_email,
+    generate_password_reset_token,
     is_safe_redirect_url,
     normalize_email,
     register_user,
+    reset_user_password,
     serialize_user,
+    validate_email,
+    verify_password_reset_token,
 )
+from app.services.email_service import EmailDeliveryError, send_password_reset_email
 from app.services.rate_limiter import auth_limiter
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
-# Limites contra força bruta em login e abuso de cadastro.
+# Limites contra força bruta em login, abuso de cadastro e spam de recuperação de senha.
 _LOGIN_WINDOW_SECONDS = 300
 _LOGIN_MAX_PER_ACCOUNT = 10
 _LOGIN_MAX_PER_IP = 30
 _REGISTER_WINDOW_SECONDS = 900
 _REGISTER_MAX_PER_IP = 15
+_FORGOT_WINDOW_SECONDS = 900
+_FORGOT_MAX_PER_IP = 10
+_FORGOT_MAX_PER_EMAIL = 5
 
 
 def _client_ip() -> str:
@@ -209,3 +220,175 @@ def logout():
 @login_required
 def me():
     return jsonify({"user": serialize_user(current_user)}), 200
+
+
+@auth_bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if current_user.is_authenticated:
+        if wants_json():
+            return jsonify({"user": serialize_user(current_user)}), 200
+        return redirect(url_for("main.index"))
+
+    expiration_minutes = max(1, int(current_app.config.get("PASSWORD_RESET_EXPIRATION_MINUTES") or 30))
+
+    if request.method == "GET":
+        if wants_json():
+            return jsonify({"endpoint": "forgot-password", "fields": ["email"]}), 200
+        return render_template("auth/forgot_password.html", form_data={})
+
+    payload = get_payload()
+    raw_email = as_str(payload.get("email", ""))
+
+    try:
+        normalized_email = validate_email(raw_email)
+    except AuthError as err:
+        if wants_json():
+            return jsonify({"error": err.message, "field": err.field}), err.status_code
+        return (
+            render_template(
+                "auth/forgot_password.html",
+                error=err.message,
+                error_field=err.field,
+                form_data={"email": raw_email},
+            ),
+            err.status_code,
+        )
+
+    ip = _client_ip()
+    ip_key = f"forgot:ip:{ip}"
+    email_key = f"forgot:email:{normalized_email}"
+
+    if _rate_limit_enabled() and (
+        auth_limiter.is_limited(ip_key, _FORGOT_MAX_PER_IP, _FORGOT_WINDOW_SECONDS)
+        or auth_limiter.is_limited(email_key, _FORGOT_MAX_PER_EMAIL, _FORGOT_WINDOW_SECONDS)
+    ):
+        message = "Muitas solicitações de recuperação de senha. Aguarde alguns minutos e tente novamente."
+        if wants_json():
+            return jsonify({"error": message}), 429
+        return (
+            render_template(
+                "auth/forgot_password.html",
+                error=message,
+                form_data={"email": raw_email},
+            ),
+            429,
+        )
+
+    if _rate_limit_enabled():
+        auth_limiter.record(ip_key, _FORGOT_WINDOW_SECONDS)
+        auth_limiter.record(email_key, _FORGOT_WINDOW_SECONDS)
+
+    user = find_user_by_email(normalized_email)
+    if user is not None:
+        token = generate_password_reset_token(user, current_app.config["SECRET_KEY"])
+        reset_url = url_for("auth.reset_password", token=token, _external=True)
+        try:
+            send_password_reset_email(
+                to_email=user.email,
+                user_name=user.name,
+                reset_url=reset_url,
+                expiration_minutes=expiration_minutes,
+            )
+        except EmailDeliveryError:
+            current_app.logger.exception("Falha ao enviar e-mail de redefinição de senha.")
+            error_msg = (
+                "Não foi possível enviar o e-mail de redefinição no momento. "
+                "Verifique a configuração SMTP ou tente novamente mais tarde."
+            )
+            if wants_json():
+                return jsonify({"error": error_msg}), 503
+            return (
+                render_template(
+                    "auth/forgot_password.html",
+                    error=error_msg,
+                    form_data={"email": raw_email},
+                ),
+                503,
+            )
+
+    # Mensagem neutra para não expor se um e-mail específico possui conta cadastrada.
+    success_msg = (
+        f"Se o e-mail informado estiver cadastrado, enviamos um link de redefinição de senha "
+        f"(válido por {expiration_minutes} minutos). Verifique sua caixa de entrada e a pasta de spam."
+    )
+    if wants_json():
+        return jsonify({"status": "ok", "message": success_msg}), 200
+
+    return render_template(
+        "auth/forgot_password.html",
+        sent=True,
+        success_message=success_msg,
+        form_data={"email": ""},
+    )
+
+
+@auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token: str):
+    expiration_minutes = max(1, int(current_app.config.get("PASSWORD_RESET_EXPIRATION_MINUTES") or 30))
+    max_age_seconds = expiration_minutes * 60
+    user = verify_password_reset_token(
+        token=token,
+        secret_key=current_app.config["SECRET_KEY"],
+        max_age_seconds=max_age_seconds,
+    )
+
+    base_ctx = {
+        "token": token,
+        "min_password_length": MIN_PASSWORD_LENGTH,
+        "max_password_length": MAX_PASSWORD_LENGTH,
+    }
+
+    if user is None:
+        invalid_msg = (
+            "Não foi possível concluir a troca de senha: este link de redefinição é inválido ou expirou. "
+            "Solicite um novo link para continuar."
+        )
+        if wants_json():
+            return jsonify({"error": invalid_msg}), 400
+        return (
+            render_template(
+                "auth/reset_password.html",
+                token_invalid=True,
+                error=invalid_msg,
+                **base_ctx,
+            ),
+            400,
+        )
+
+    if request.method == "GET":
+        if wants_json():
+            return jsonify({"valid": True}), 200
+        return render_template("auth/reset_password.html", token_invalid=False, **base_ctx)
+
+    payload = get_payload()
+    try:
+        reset_user_password(
+            user=user,
+            new_password=payload.get("password", ""),
+            password_confirm=payload.get("password_confirm", ""),
+        )
+    except AuthError as err:
+        failure_msg = f"Falha ao alterar a senha: {err.message}"
+        if wants_json():
+            return jsonify({"error": failure_msg, "field": err.field}), err.status_code
+        return (
+            render_template(
+                "auth/reset_password.html",
+                token_invalid=False,
+                error=failure_msg,
+                error_field=err.field,
+                **base_ctx,
+            ),
+            err.status_code,
+        )
+
+    if current_user.is_authenticated:
+        logout_user()
+    session.clear()
+
+    success_msg = "Senha alterada com sucesso! Agora você já pode entrar com sua nova senha."
+    if wants_json():
+        return jsonify({"status": "ok", "message": success_msg, "next": url_for("auth.login")}), 200
+
+    flash(success_msg, "success")
+    return redirect(url_for("auth.login"))
