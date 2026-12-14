@@ -166,31 +166,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const previewModal = document.querySelector("[data-preview-modal]");
   const previewCard = previewModal ? previewModal.querySelector("[data-preview-card]") : null;
-  const previewTitle = previewModal ? previewModal.querySelector("[data-preview-card-title]") : null;
-  const previewFaceLabel = previewModal ? previewModal.querySelector("[data-preview-card-face]") : null;
+  const previewFrontFace = previewModal ? previewModal.querySelector('[data-preview-face="front"]') : null;
+  const previewBackFace = previewModal ? previewModal.querySelector('[data-preview-face="back"]') : null;
+  const previewTitles = previewModal ? Array.from(previewModal.querySelectorAll("[data-preview-card-title]")) : [];
   const previewFront = previewModal ? previewModal.querySelector("[data-preview-card-front]") : null;
   const previewBack = previewModal ? previewModal.querySelector("[data-preview-card-back]") : null;
 
-  const renderPreviewFace = (face) => {
+  const setPreviewFace = (face, { instant = false } = {}) => {
     if (!previewCard) return;
     const isBack = face === "back";
-    previewCard.dataset.face = face;
-    previewCard.setAttribute("aria-pressed", String(isBack));
-    previewCard.style.backgroundColor = isBack
-      ? previewCard.dataset.backColor
-      : previewCard.dataset.frontColor;
-    previewCard.dataset.dark = isBack
-      ? previewCard.dataset.backDark
-      : previewCard.dataset.frontDark;
 
-    if (previewFront) previewFront.hidden = isBack;
-    if (previewBack) previewBack.hidden = !isBack;
-    if (previewFaceLabel) previewFaceLabel.textContent = isBack ? "Verso" : "Frente";
+    if (instant) {
+      previewCard.dataset.instant = "true";
+    }
+
+    previewCard.dataset.face = isBack ? "back" : "front";
+    previewCard.setAttribute("aria-pressed", String(isBack));
+
+    if (previewFrontFace) previewFrontFace.setAttribute("aria-hidden", String(isBack));
+    if (previewBackFace) previewBackFace.setAttribute("aria-hidden", String(!isBack));
+
+    if (instant) {
+      void previewCard.offsetWidth;
+      delete previewCard.dataset.instant;
+    }
   };
 
   if (previewCard) {
     const togglePreviewFace = () => {
-      renderPreviewFace(previewCard.dataset.face === "back" ? "front" : "back");
+      setPreviewFace(previewCard.dataset.face === "back" ? "front" : "back");
     };
     previewCard.addEventListener("click", togglePreviewFace);
     previewCard.addEventListener("keydown", (event) => {
@@ -206,19 +210,33 @@ document.addEventListener("DOMContentLoaded", () => {
     const cardData = cardId ? cardsPreviewMap[cardId] : null;
     if (!previewModal || !previewCard || !cardData) return;
 
-    previewCard.dataset.frontColor = cardData.frontColor;
-    previewCard.dataset.backColor = cardData.backColor;
-    previewCard.dataset.frontDark = String(Boolean(cardData.frontDark));
-    previewCard.dataset.backDark = String(Boolean(cardData.backDark));
-    previewCard.dataset.bordered = String(Boolean(cardData.bordered));
-    previewCard.style.borderRadius = `${Number(cardData.radius) || 0}px`;
+    const bordered = String(Boolean(cardData.bordered));
+    const borderRadius = `${Number(cardData.radius) || 0}px`;
 
-    if (previewTitle) previewTitle.textContent = cardData.title;
+    previewCard.dataset.instant = "true";
+
+    if (previewFrontFace) {
+      previewFrontFace.style.backgroundColor = cardData.frontColor;
+      previewFrontFace.dataset.dark = String(Boolean(cardData.frontDark));
+      previewFrontFace.dataset.bordered = bordered;
+      previewFrontFace.style.borderRadius = borderRadius;
+    }
+
+    if (previewBackFace) {
+      previewBackFace.style.backgroundColor = cardData.backColor;
+      previewBackFace.dataset.dark = String(Boolean(cardData.backDark));
+      previewBackFace.dataset.bordered = bordered;
+      previewBackFace.style.borderRadius = borderRadius;
+    }
+
+    previewTitles.forEach((el) => {
+      el.textContent = cardData.title;
+    });
     if (previewFront) previewFront.textContent = cardData.front;
     if (previewBack) previewBack.textContent = cardData.back;
 
-    renderPreviewFace("front");
     previewModal.hidden = false;
+    setPreviewFace("front", { instant: true });
     previewCard.focus();
   };
 

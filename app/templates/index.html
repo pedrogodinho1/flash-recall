@@ -389,7 +389,7 @@
     {% endif %}
   </section>
 
-  {# Modal de visualização do card (acionado pelo ícone de olho na tabela). #}
+  {# Modal de visualização do card (acionado pelo ícone de olho ou clique no card). #}
   <div
     data-preview-modal
     role="dialog"
@@ -399,7 +399,7 @@
     class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
   >
     <div class="w-full max-w-xl">
-      <div class="mb-3 flex items-center justify-end">
+      <div class="relative z-10 mb-3 flex items-center justify-end">
         <button
           type="button"
           data-modal-close
@@ -410,32 +410,63 @@
         </button>
       </div>
 
-      <article
+      <div
         role="button"
         tabindex="0"
         aria-pressed="false"
+        aria-label="Virar flashcard"
         data-preview-card
         data-face="front"
-        class="card-surface flex min-h-[260px] min-w-0 cursor-pointer flex-col justify-between overflow-hidden p-7 select-none"
+        class="card-flip-scene block w-full cursor-pointer select-none focus-visible:outline-none"
       >
-        <div class="flex min-w-0 items-center justify-between gap-4 border-b border-current/15 pb-3">
-          <span data-preview-card-title class="min-w-0 truncate text-xs font-medium uppercase tracking-[0.16em] opacity-75"></span>
-          <span data-preview-card-face class="shrink-0 text-[11px] font-medium uppercase tracking-[0.18em] opacity-65">
-            Frente
-          </span>
-        </div>
+        <div class="card-flip-inner">
+          <article
+            data-preview-face="front"
+            aria-hidden="false"
+            class="card-surface card-flip-face card-flip-face--front flex min-h-[260px] min-w-0 flex-col justify-between overflow-hidden p-7"
+          >
+            <div class="flex min-w-0 items-center justify-between gap-4 border-b border-current/15 pb-3">
+              <span data-preview-card-title class="min-w-0 truncate text-xs font-medium uppercase tracking-[0.16em] opacity-75"></span>
+              <span class="shrink-0 text-[11px] font-medium uppercase tracking-[0.18em] opacity-65">
+                Frente
+              </span>
+            </div>
 
-        <div class="my-6 flex min-w-0 flex-1 items-center">
-          <p data-preview-card-front class="w-full whitespace-pre-line wrap-anywhere font-serif text-xl leading-relaxed"></p>
-          <p data-preview-card-back hidden class="w-full whitespace-pre-line wrap-anywhere font-serif text-xl leading-relaxed"></p>
-        </div>
+            <div class="my-6 flex min-w-0 flex-1 items-center">
+              <p data-preview-card-front class="w-full whitespace-pre-line wrap-anywhere font-serif text-xl leading-relaxed"></p>
+            </div>
 
-        <div class="border-t border-current/15 pt-3">
-          <span class="text-[11px] uppercase tracking-[0.18em] opacity-60">
-            Clique para virar
-          </span>
+            <div class="border-t border-current/15 pt-3">
+              <span class="text-[11px] uppercase tracking-[0.18em] opacity-60">
+                Clique para virar
+              </span>
+            </div>
+          </article>
+
+          <article
+            data-preview-face="back"
+            aria-hidden="true"
+            class="card-surface card-flip-face card-flip-face--back flex min-h-[260px] min-w-0 flex-col justify-between overflow-hidden p-7"
+          >
+            <div class="flex min-w-0 items-center justify-between gap-4 border-b border-current/15 pb-3">
+              <span data-preview-card-title class="min-w-0 truncate text-xs font-medium uppercase tracking-[0.16em] opacity-75"></span>
+              <span class="shrink-0 text-[11px] font-medium uppercase tracking-[0.18em] opacity-65">
+                Verso
+              </span>
+            </div>
+
+            <div class="my-6 flex min-w-0 flex-1 items-center">
+              <p data-preview-card-back class="w-full whitespace-pre-line wrap-anywhere font-serif text-xl leading-relaxed"></p>
+            </div>
+
+            <div class="border-t border-current/15 pt-3">
+              <span class="text-[11px] uppercase tracking-[0.18em] opacity-60">
+                Clique para virar
+              </span>
+            </div>
+          </article>
         </div>
-      </article>
+      </div>
     </div>
   </div>
 
