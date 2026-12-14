@@ -53,6 +53,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     from app import models  # noqa: F401
 
     # Imports locais evitam dependência circular caso outros módulos importem de `app`.
+    from app.account import account_bp
     from app.auth import auth_bp
     from app.cards import cards_bp
     from app.folders import folders_bp
@@ -62,6 +63,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(account_bp)
     app.register_blueprint(cards_bp)
     app.register_blueprint(folders_bp)
 

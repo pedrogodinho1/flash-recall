@@ -1,13 +1,13 @@
 import re
 from urllib.parse import urljoin, urlparse
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
 from app.http_utils import as_str
-from app.models import User
+from app.models import Flashcard, Folder, User
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_NAME_LENGTH = 2
@@ -35,25 +35,55 @@ def normalize_email(email) -> str:
     return as_str(email).strip().lower()
 
 
-def validate_registration_data(
-    name,
-    email,
-    password,
-    password_confirm=None,
-) -> tuple[str, str]:
+def validate_username(name) -> str:
     clean_name = as_str(name).strip()
-    normalized_email = normalize_email(email)
-    raw_password = as_str(password)
-
     if len(clean_name) < MIN_NAME_LENGTH or len(clean_name) > MAX_NAME_LENGTH:
         raise AuthError(
             f"O nome de usuário deve ter entre {MIN_NAME_LENGTH} e {MAX_NAME_LENGTH} caracteres.",
             status_code=400,
             field="name",
         )
+    return clean_name
 
+
+def is_username_available(name: str, exclude_user_id: int | None = None) -> bool:
+    clean_name = as_str(name).strip()
+    if not clean_name:
+        return False
+
+    stmt = select(User.id).where(func.lower(User.name) == clean_name.lower())
+    if exclude_user_id is not None:
+        stmt = stmt.where(User.id != exclude_user_id)
+    return db.session.scalar(stmt) is None
+
+
+def validate_email(email) -> str:
+    normalized_email = normalize_email(email)
     if len(normalized_email) > MAX_EMAIL_LENGTH or not _EMAIL_RE.match(normalized_email):
         raise AuthError("Informe um e-mail válido.", status_code=400, field="email")
+    return normalized_email
+
+
+def is_email_available(email: str, exclude_user_id: int | None = None) -> bool:
+    normalized_email = normalize_email(email)
+    if not normalized_email:
+        return False
+
+    stmt = select(User.id).where(func.lower(User.email) == normalized_email)
+    if exclude_user_id is not None:
+        stmt = stmt.where(User.id != exclude_user_id)
+    return db.session.scalar(stmt) is None
+
+
+def validate_registration_data(
+    name,
+    email,
+    password,
+    password_confirm=None,
+) -> tuple[str, str]:
+    clean_name = validate_username(name)
+    normalized_email = validate_email(email)
+    raw_password = as_str(password)
 
     if len(raw_password) < MIN_PASSWORD_LENGTH or len(raw_password) > MAX_PASSWORD_LENGTH:
         raise AuthError(
@@ -81,10 +111,12 @@ def register_user(
         password_confirm=password_confirm,
     )
 
-    # Consulta apenas o ID usando o índice único de e-mail em vez de carregar a linha inteira.
-    existing_id = db.session.scalar(select(User.id).where(User.email == normalized_email))
-    if existing_id is not None:
+    # Consulta apenas o ID usando os índices únicos em vez de carregar linhas inteiras.
+    if not is_email_available(normalized_email):
         raise AuthError("Este e-mail já está cadastrado.", status_code=409, field="email")
+
+    if not is_username_available(clean_name):
+        raise AuthError("Este nome de usuário já está em uso.", status_code=409, field="name")
 
     user = User(name=clean_name, email=normalized_email)
     user.set_password(as_str(password))
@@ -93,15 +125,127 @@ def register_user(
     try:
         db.session.commit()
     except IntegrityError as exc:
-        # Trata condição de corrida caso dois cadastros com o mesmo e-mail cheguem juntos.
+        # Trata condição de corrida caso dois cadastros simultâneos disputem e-mail ou nome de usuário.
         db.session.rollback()
-        raise AuthError("Este e-mail já está cadastrado.", status_code=409, field="email") from exc
+        if not is_email_available(normalized_email):
+            raise AuthError("Este e-mail já está cadastrado.", status_code=409, field="email") from exc
+        raise AuthError("Este nome de usuário já está em uso.", status_code=409, field="name") from exc
 
     # Cria a pasta padrão 'Principal' assim que o usuário se cadastra.
     from app.services.folder_service import ensure_default_folder
 
     ensure_default_folder(user.id)
     return user
+
+
+def update_username(user: User, new_name) -> tuple[User, bool]:
+    """Atualiza o nome de usuário garantindo unicidade (case-insensitive).
+
+    Retorna `(user, changed)` para distinguir alteração efetiva de envio sem mudança.
+    """
+    clean_name = validate_username(new_name)
+    if clean_name == user.name:
+        return user, False
+
+    if not is_username_available(clean_name, exclude_user_id=user.id):
+        raise AuthError(
+            "Este nome de usuário já está em uso. Escolha outro.",
+            status_code=409,
+            field="name",
+        )
+
+    user.name = clean_name
+    try:
+        db.session.commit()
+    except IntegrityError as exc:
+        db.session.rollback()
+        raise AuthError(
+            "Este nome de usuário já está em uso. Escolha outro.",
+            status_code=409,
+            field="name",
+        ) from exc
+
+    return user, True
+
+
+def update_email(user: User, new_email) -> tuple[User, bool]:
+    """Atualiza o e-mail da conta garantindo unicidade entre usuários.
+
+    Retorna `(user, changed)` para distinguir alteração efetiva de envio sem mudança.
+    """
+    normalized_email = validate_email(new_email)
+    if normalized_email == normalize_email(user.email):
+        return user, False
+
+    if not is_email_available(normalized_email, exclude_user_id=user.id):
+        raise AuthError(
+            "Este e-mail já está vinculado a outra conta.",
+            status_code=409,
+            field="email",
+        )
+
+    user.email = normalized_email
+    try:
+        db.session.commit()
+    except IntegrityError as exc:
+        db.session.rollback()
+        raise AuthError(
+            "Este e-mail já está vinculado a outra conta.",
+            status_code=409,
+            field="email",
+        ) from exc
+
+    return user, True
+
+
+def verify_user_password(user: User, current_password) -> None:
+    """Valida a senha atual do usuário autenticado antes de permitir troca."""
+    raw_password = as_str(current_password)
+    if not raw_password:
+        raise AuthError("Informe sua senha atual.", status_code=400, field="current_password")
+
+    if not user.check_password(raw_password):
+        raise AuthError("Senha atual incorreta.", status_code=401, field="current_password")
+
+
+def update_password(user: User, new_password, password_confirm) -> User:
+    """Valida e atualiza a senha do usuário, exigindo confirmação e senha diferente da atual."""
+    raw_new = as_str(new_password)
+    raw_confirm = as_str(password_confirm)
+
+    if len(raw_new) < MIN_PASSWORD_LENGTH or len(raw_new) > MAX_PASSWORD_LENGTH:
+        raise AuthError(
+            f"A nova senha deve ter entre {MIN_PASSWORD_LENGTH} e {MAX_PASSWORD_LENGTH} caracteres.",
+            status_code=400,
+            field="new_password",
+        )
+
+    if raw_new != raw_confirm:
+        raise AuthError("As senhas não conferem.", status_code=400, field="password_confirm")
+
+    if user.check_password(raw_new):
+        raise AuthError(
+            "A nova senha deve ser diferente da senha atual.",
+            status_code=400,
+            field="new_password",
+        )
+
+    user.set_password(raw_new)
+    db.session.commit()
+    return user
+
+
+def delete_user_account(user: User, password) -> None:
+    """Exclui permanentemente a conta e todos os dados vinculados após confirmar a senha."""
+    verify_user_password(user, password)
+
+    user_id = user.id
+    # Remove os vínculos em ordem explícita para evitar conflitos de FK com subpastas aninhadas.
+    db.session.execute(delete(Flashcard).where(Flashcard.user_id == user_id))
+    db.session.execute(update(Folder).where(Folder.user_id == user_id).values(parent_id=None))
+    db.session.execute(delete(Folder).where(Folder.user_id == user_id))
+    db.session.execute(delete(User).where(User.id == user_id))
+    db.session.commit()
 
 
 def authenticate_user(email, password) -> User:

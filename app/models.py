@@ -43,6 +43,11 @@ class User(UserMixin, db.Model):
         cascade="all, delete-orphan",
     )
 
+    __table_args__ = (
+        # Impede nomes de usuário duplicados (case-insensitive) diretamente no banco.
+        Index("uq_users_name_lower", func.lower(name), unique=True),
+    )
+
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
 

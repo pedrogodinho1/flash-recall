@@ -1,0 +1,607 @@
+{# Página unificada da conta dividida em seções navegáveis por âncora e rolagem. #}
+{% extends "base.html" %}
+
+{% block title %}Flash Recall - Conta{% endblock %}
+
+{% block content %}
+<section class="border-b border-hairline pb-7">
+  <p class="editorial-label mb-2">Conta</p>
+  <h1 class="font-display text-4xl font-semibold tracking-tight text-ink md:text-5xl">
+    Minha Conta
+  </h1>
+</section>
+
+<div class="mt-8 space-y-10 pb-8">
+  {# Seção 1: Perfil #}
+  <section id="perfil" aria-labelledby="section-perfil-title" class="scroll-mt-24">
+    <div class="mb-4 flex items-center gap-2.5">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-circle-user h-5 w-5 shrink-0 text-ink-muted"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>
+      <h2 id="section-perfil-title" class="font-display text-2xl font-semibold tracking-tight text-ink">
+        Perfil
+      </h2>
+    </div>
+
+    <div class="paper-card p-6 sm:p-7" data-username-panel>
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+          <p class="editorial-label">Nome de usuário</p>
+          <p class="mt-1.5 truncate font-serif text-2xl text-ink" data-current-username-display>
+            {{ current_user.name }}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          data-username-edit-toggle
+          aria-expanded="{{ 'true' if editing_username else 'false' }}"
+          aria-controls="username-edit-form"
+          class="btn-secondary self-start px-4 py-2 text-xs font-medium uppercase tracking-[0.14em] sm:self-center"
+        >
+          Alterar nome
+        </button>
+      </div>
+
+      <form
+        id="username-edit-form"
+        method="post"
+        action="{{ url_for('account.change_username') }}"
+        data-username-form
+        {% if not editing_username %}hidden{% endif %}
+        novalidate
+        class="mt-6 border-t border-hairline pt-6"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {% if username_error %}
+          <div role="alert" class="mb-4 rounded-sm border border-danger/60 bg-paper px-3.5 py-2.5 text-sm text-danger">
+            {{ username_error }}
+          </div>
+        {% endif %}
+
+        <div class="max-w-md">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <label for="account-username" class="editorial-label block text-ink">
+              Novo nome de usuário
+            </label>
+            <span data-limit-counter="account-username" class="limit-counter font-mono text-[11px] text-ink-muted">
+              {{ username_value|length }}/{{ max_name_length }}
+            </span>
+          </div>
+
+          <input
+            id="account-username"
+            name="name"
+            type="text"
+            value="{{ username_value }}"
+            required
+            minlength="{{ min_name_length }}"
+            data-min-length="{{ min_name_length }}"
+            data-max-length="{{ max_name_length }}"
+            data-current-username="{{ current_user.name }}"
+            data-availability-url="{{ url_for('account.username_availability') }}"
+            autocomplete="username"
+            placeholder="Digite um novo nome de usuário"
+            class="paper-input {% if username_error %}border-danger{% endif %}"
+          >
+
+          <p data-limit-warning="account-username" role="alert" hidden class="limit-warning mt-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-circle-exclamation-point h-4 w-4 shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            <span data-limit-warning-text="account-username"></span>
+          </p>
+
+          <p
+            data-username-status
+            aria-live="polite"
+            class="mt-2 min-h-[1.25rem] text-xs text-ink-muted"
+          >
+            Escolha um nome único entre {{ min_name_length }} e {{ max_name_length }} caracteres.
+          </p>
+        </div>
+
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            data-username-submit
+            class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Salvar alterações
+          </button>
+          <button
+            type="button"
+            data-username-edit-cancel
+            class="btn-secondary px-4 py-2 text-sm"
+          >
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  {# Seção 2: Informações da conta #}
+  <section id="informacoes" aria-labelledby="section-informacoes-title" class="scroll-mt-24 border-t border-hairline pt-10">
+    <div class="mb-4 flex items-center gap-2.5">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-info h-5 w-5 shrink-0 text-ink-muted"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+      <h2 id="section-informacoes-title" class="font-display text-2xl font-semibold tracking-tight text-ink">
+        Informações da conta
+      </h2>
+    </div>
+
+    <div class="paper-card divide-y divide-hairline">
+      {# E-mail da conta #}
+      <div class="p-6 sm:p-7" data-email-panel>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="min-w-0">
+            <p class="editorial-label">E-mail</p>
+            <p class="mt-1.5 truncate font-serif text-xl text-ink" data-current-email-display>
+              {{ current_user.email }}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            data-email-edit-toggle
+            aria-expanded="{{ 'true' if editing_email else 'false' }}"
+            aria-controls="email-edit-form"
+            class="btn-secondary self-start px-4 py-2 text-xs font-medium uppercase tracking-[0.14em] sm:self-center"
+          >
+            Alterar e-mail
+          </button>
+        </div>
+
+        <form
+          id="email-edit-form"
+          method="post"
+          action="{{ url_for('account.change_email') }}"
+          data-email-form
+          {% if not editing_email %}hidden{% endif %}
+          novalidate
+          class="mt-6 border-t border-hairline pt-6"
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          {% if email_error %}
+            <div role="alert" class="mb-4 rounded-sm border border-danger/60 bg-paper px-3.5 py-2.5 text-sm text-danger">
+              {{ email_error }}
+            </div>
+          {% endif %}
+
+          <div class="max-w-md">
+            <label for="account-email" class="editorial-label mb-2 block text-ink">
+              Novo e-mail
+            </label>
+
+            <input
+              id="account-email"
+              name="email"
+              type="email"
+              value="{{ email_value }}"
+              required
+              maxlength="{{ max_email_length }}"
+              data-max-email-length="{{ max_email_length }}"
+              data-current-email="{{ current_user.email }}"
+              data-availability-url="{{ url_for('account.email_availability') }}"
+              autocomplete="email"
+              placeholder="voce@exemplo.com"
+              class="paper-input {% if email_error %}border-danger{% endif %}"
+            >
+
+            <p
+              data-email-status
+              aria-live="polite"
+              class="mt-2 min-h-[1.25rem] text-xs text-ink-muted"
+            >
+              Informe um e-mail válido que ainda não esteja vinculado a outra conta.
+            </p>
+          </div>
+
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              data-email-submit
+              class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Salvar alterações
+            </button>
+            <button
+              type="button"
+              data-email-edit-cancel
+              class="btn-secondary px-4 py-2 text-sm"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {# Senha da conta #}
+      <div class="p-6 sm:p-7" data-password-panel>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="min-w-0">
+            <p class="editorial-label">Senha</p>
+            <p
+              class="mt-1.5 font-mono text-lg tracking-[0.25em] text-ink"
+              aria-label="Senha protegida"
+            >
+              &bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;
+            </p>
+          </div>
+
+          <button
+            type="button"
+            data-password-edit-toggle
+            aria-expanded="{{ 'true' if editing_password else 'false' }}"
+            aria-controls="password-edit-container"
+            class="btn-secondary self-start px-4 py-2 text-xs font-medium uppercase tracking-[0.14em] sm:self-center"
+          >
+            Alterar senha
+          </button>
+        </div>
+
+        <div
+          id="password-edit-container"
+          data-password-container
+          data-password-step="{{ password_step }}"
+          {% if not editing_password %}hidden{% endif %}
+          class="mt-6 border-t border-hairline pt-6"
+        >
+          {% if password_error %}
+            <div role="alert" data-password-server-error class="mb-4 rounded-sm border border-danger/60 bg-paper px-3.5 py-2.5 text-sm text-danger">
+              {{ password_error }}
+            </div>
+          {% endif %}
+
+          {# Etapa 1: Confirmar a senha atual antes de liberar a definição da nova senha. #}
+          <form
+            id="password-verify-form"
+            method="post"
+            action="{{ url_for('account.verify_password') }}"
+            data-password-verify-form
+            {% if password_step == 'update' %}hidden{% endif %}
+            novalidate
+          >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="max-w-md">
+              <label for="account-current-password" class="editorial-label mb-2 block text-ink">
+                Senha atual
+              </label>
+
+              <div class="relative">
+                <input
+                  id="account-current-password"
+                  name="current_password"
+                  type="password"
+                  required
+                  maxlength="{{ max_password_length }}"
+                  autocomplete="current-password"
+                  placeholder="Digite sua senha atual"
+                  class="paper-input pr-10 {% if password_error_field == 'current_password' %}border-danger{% endif %}"
+                >
+                <button
+                  type="button"
+                  data-password-toggle="account-current-password"
+                  data-visible="false"
+                  aria-pressed="false"
+                  aria-label="Mostrar senha"
+                  class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-ink-muted transition-colors duration-150 hover:text-ink"
+                >
+                  <span class="eye-toggle-stage" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-closed eye-icon eye-icon-closed"><path d="m15 18-.722-3.25"/><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m20 15-1.726-2.05"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye eye-icon eye-icon-open"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                  </span>
+                </button>
+              </div>
+
+              <p
+                data-password-verify-status
+                aria-live="polite"
+                class="mt-2 min-h-[1.25rem] text-xs text-ink-muted"
+              >
+                Confirme sua senha atual para liberar a alteração.
+              </p>
+            </div>
+
+            <div class="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                data-password-verify-submit
+                disabled
+                class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Continuar
+              </button>
+              <button
+                type="button"
+                data-password-edit-cancel
+                class="btn-secondary px-4 py-2 text-sm"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+
+          {# Etapa 2: Definir e confirmar a nova senha (liberada somente após validar a senha atual). #}
+          <form
+            id="password-update-form"
+            method="post"
+            action="{{ url_for('account.change_password') }}"
+            data-password-update-form
+            {% if password_step != 'update' %}hidden{% endif %}
+            novalidate
+          >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <p class="mb-4 text-xs font-medium text-success">
+              Senha atual confirmada. Defina sua nova senha abaixo.
+            </p>
+
+            <div class="max-w-md space-y-4">
+              <div>
+                <label for="account-new-password" class="editorial-label mb-2 block text-ink">
+                  Nova senha
+                </label>
+
+                <div class="relative">
+                  <input
+                    id="account-new-password"
+                    name="new_password"
+                    type="password"
+                    required
+                    minlength="{{ min_password_length }}"
+                    maxlength="{{ max_password_length }}"
+                    data-min-password-length="{{ min_password_length }}"
+                    data-max-password-length="{{ max_password_length }}"
+                    autocomplete="new-password"
+                    placeholder="Mínimo de {{ min_password_length }} caracteres"
+                    class="paper-input pr-10 {% if password_error_field == 'new_password' %}border-danger{% endif %}"
+                  >
+                  <button
+                    type="button"
+                    data-password-toggle="account-new-password"
+                    data-visible="false"
+                    aria-pressed="false"
+                    aria-label="Mostrar senha"
+                    class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-ink-muted transition-colors duration-150 hover:text-ink"
+                  >
+                    <span class="eye-toggle-stage" aria-hidden="true">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-closed eye-icon eye-icon-closed"><path d="m15 18-.722-3.25"/><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m20 15-1.726-2.05"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/></svg>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye eye-icon eye-icon-open"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label for="account-password-confirm" class="editorial-label mb-2 block text-ink">
+                  Confirmar nova senha
+                </label>
+
+                <div class="relative">
+                  <input
+                    id="account-password-confirm"
+                    name="password_confirm"
+                    type="password"
+                    required
+                    minlength="{{ min_password_length }}"
+                    maxlength="{{ max_password_length }}"
+                    autocomplete="new-password"
+                    placeholder="Digite a nova senha novamente"
+                    class="paper-input pr-10 {% if password_error_field == 'password_confirm' %}border-danger{% endif %}"
+                  >
+                  <button
+                    type="button"
+                    data-password-toggle="account-password-confirm"
+                    data-visible="false"
+                    aria-pressed="false"
+                    aria-label="Mostrar confirmação de senha"
+                    class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-ink-muted transition-colors duration-150 hover:text-ink"
+                  >
+                    <span class="eye-toggle-stage" aria-hidden="true">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-closed eye-icon eye-icon-closed"><path d="m15 18-.722-3.25"/><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m20 15-1.726-2.05"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/></svg>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye eye-icon eye-icon-open"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <p
+                data-password-update-status
+                aria-live="polite"
+                class="min-h-[1.25rem] text-xs text-ink-muted"
+              >
+                A nova senha deve ter entre {{ min_password_length }} e {{ max_password_length }} caracteres.
+              </p>
+            </div>
+
+            <div class="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                data-password-update-submit
+                disabled
+                class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Salvar nova senha
+              </button>
+              <button
+                type="button"
+                data-password-edit-cancel
+                class="btn-secondary px-4 py-2 text-sm"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# Seção 3: Gerenciar conta #}
+  <section id="gerenciar" aria-labelledby="section-gerenciar-title" class="scroll-mt-24 border-t border-hairline pt-10">
+    <div class="mb-4 flex items-center gap-2.5">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-settings h-5 w-5 shrink-0 text-ink-muted"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
+      <h2 id="section-gerenciar-title" class="font-display text-2xl font-semibold tracking-tight text-ink">
+        Gerenciar conta
+      </h2>
+    </div>
+
+    <div class="paper-card divide-y divide-hairline">
+      {# Trocar conta da sessão #}
+      <div class="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        <div class="min-w-0">
+          <p class="editorial-label">Trocar conta</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
+            Encerra a sessão atual e abre a tela de login para entrar com outra conta.
+          </p>
+        </div>
+
+        <form method="post" action="{{ url_for('account.switch_account') }}" class="shrink-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button
+            type="submit"
+            class="btn-secondary px-4 py-2 text-xs font-medium uppercase tracking-[0.14em]"
+          >
+            Trocar conta
+          </button>
+        </form>
+      </div>
+
+      {# Sair da conta #}
+      <div class="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        <div class="min-w-0">
+          <p class="editorial-label">Sair da conta</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
+            Finaliza sua sessão atual neste navegador com segurança.
+          </p>
+        </div>
+
+        <form method="post" action="{{ url_for('auth.logout') }}" class="shrink-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button
+            type="submit"
+            class="btn-secondary px-4 py-2 text-xs font-medium uppercase tracking-[0.14em]"
+          >
+            Sair da conta
+          </button>
+        </form>
+      </div>
+
+      {# Excluir conta permanentemente #}
+      <div class="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        <div class="min-w-0">
+          <p class="editorial-label text-danger">Excluir conta</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
+            Apaga permanentemente sua conta, suas pastas e todos os seus flashcards. Essa ação não pode ser desfeita.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          data-delete-account-trigger
+          class="btn-danger shrink-0 self-start px-4 py-2 text-xs font-medium uppercase tracking-[0.14em] sm:self-center"
+        >
+          Excluir conta
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+{# Modal de confirmação de exclusão permanente da conta (exige senha atual e CSRF). #}
+<div
+  data-delete-account-modal
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="delete-account-modal-title"
+  {% if not deleting_account %}hidden{% endif %}
+  class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4 py-6"
+>
+  <div class="paper-card w-full max-w-md border-hairline-strong p-7">
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="delete-account-modal-title" class="font-display text-2xl font-semibold text-ink">
+        Excluir conta
+      </h2>
+      <button
+        type="button"
+        data-delete-account-close
+        aria-label="Fechar confirmação de exclusão"
+        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm border border-hairline text-ink transition-colors duration-150 hover:border-danger hover:bg-danger hover:text-paper"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-x h-4 w-4"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <p class="mt-3 text-sm leading-relaxed text-ink-muted">
+      Tem certeza que deseja excluir permanentemente a conta <strong class="font-medium text-ink">{{ current_user.email }}</strong>? Todas as suas pastas e flashcards serão removidos e não poderão ser recuperados.
+    </p>
+
+    {% if delete_account_error %}
+      <div role="alert" data-delete-account-error class="mt-4 rounded-sm border border-danger/60 bg-paper px-3.5 py-2.5 text-sm text-danger">
+        {{ delete_account_error }}
+      </div>
+    {% endif %}
+
+    <form
+      method="post"
+      action="{{ url_for('account.delete_account') }}"
+      data-delete-account-form
+      class="mt-5"
+      novalidate
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div>
+        <label for="delete-account-password" class="editorial-label mb-2 block text-ink">
+          Confirme sua senha atual
+        </label>
+        <div class="relative">
+          <input
+            id="delete-account-password"
+            name="password"
+            type="password"
+            required
+            maxlength="{{ max_password_length }}"
+            autocomplete="current-password"
+            placeholder="Digite sua senha para confirmar"
+            class="paper-input pr-10 {% if delete_account_error %}border-danger{% endif %}"
+          >
+          <button
+            type="button"
+            data-password-toggle="delete-account-password"
+            data-visible="false"
+            aria-pressed="false"
+            aria-label="Mostrar senha"
+            class="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-ink-muted transition-colors duration-150 hover:text-ink"
+          >
+            <span class="eye-toggle-stage" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-closed eye-icon eye-icon-closed"><path d="m15 18-.722-3.25"/><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m20 15-1.726-2.05"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/></svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye eye-icon eye-icon-open"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button type="button" data-delete-account-close class="btn-secondary px-4 py-2 text-sm">
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          data-delete-account-submit
+          disabled
+          class="btn-danger px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Excluir permanentemente
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/char-limit.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/password-toggle.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/account-page.js') }}" defer></script>
+{% endblock %}
