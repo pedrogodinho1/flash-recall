@@ -2,12 +2,12 @@ import os
 import time
 
 from flask import Flask, flash, g, jsonify, redirect, render_template, request, session, url_for
-from flask_login import current_user, logout_user
+from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
 
 from app.config import Config, DEFAULT_DEV_SECRET_KEY
-from app.extensions import csrf, db, login_manager, migrate
+from app.extensions import clear_authenticated_session, csrf, db, login_manager, migrate
 from app.http_utils import wants_json
 
 # CSP restrita: bloqueia scripts inline/externos não autorizados e impede clickjacking (frame-ancestors).
@@ -81,18 +81,19 @@ def create_app(config_overrides: dict | None = None) -> Flask:
         now = time.time()
 
         if isinstance(started_at, (int, float)):
-            if now - started_at > max_age:
-                logout_user()
-                session.clear()
+            if started_at > now + 60 or now - started_at > max_age:
+                clear_authenticated_session()
                 return
         else:
-            # Sessão restaurada via cookie "Manter conectado" (também limitado a 7 dias).
-            session.permanent = True
-            session["session_started_at"] = int(now)
+            # Sessão restaurada via cookie "Manter conectado": mantém não-persistente para
+            # não estender a validade além dos 7 dias originais do remember_token.
+            session.permanent = False
 
-    # Impõe expiração absoluta de 7 dias para sessões autenticadas.
+    # Impõe expiração absoluta de 7 dias para sessões autenticadas (ignora arquivos estáticos).
     @app.before_request
     def enforce_session_lifetime():
+        if request.endpoint == "static":
+            return
         _enforce_session_lifetime()
 
     # Disponibiliza as pastas do usuário para o menu lateral em todas as páginas autenticadas.
@@ -118,11 +119,13 @@ def create_app(config_overrides: dict | None = None) -> Flask:
         )
         response.headers.setdefault("Content-Security-Policy", _CONTENT_SECURITY_POLICY)
 
-        # Impede cache em navegador para páginas autenticadas, endpoints de auth e telas de erro.
-        is_error_page = getattr(g, "_rendering_error_page", False)
-        if is_error_page or request.path.startswith("/auth/") or current_user.is_authenticated:
-            response.headers["Cache-Control"] = "no-store, max-age=0"
-            response.headers["Pragma"] = "no-cache"
+        # Impede cache em navegador para páginas autenticadas, endpoints de auth e telas de erro,
+        # mas preserva o cache normal do navegador em arquivos estáticos (CSS, JS e imagens).
+        if request.endpoint != "static":
+            is_error_page = getattr(g, "_rendering_error_page", False)
+            if is_error_page or request.path.startswith("/auth/") or current_user.is_authenticated:
+                response.headers["Cache-Control"] = "no-store, max-age=0"
+                response.headers["Pragma"] = "no-cache"
 
         return response
 
@@ -148,8 +151,6 @@ def create_app(config_overrides: dict | None = None) -> Flask:
 
     @app.errorhandler(413)
     def handle_payload_too_large(_error):
-        if wants_json():
-            return jsonify({"error": "Requisição excede o tamanho máximo permitido."}), 413
         return _render_error_response(413, "Requisição excede o tamanho máximo permitido.")
 
     @app.errorhandler(HTTPException)

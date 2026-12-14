@@ -33,12 +33,17 @@ def parse_bool(value, default: bool = False) -> bool:
 
 
 def parse_optional_int(value) -> int | None:
-    """Converte um ID opcional para int rejeitando booleanos (True/False) e formatos inválidos."""
+    """Converte um ID opcional para int rejeitando booleanos, floats e formatos inválidos."""
     if value is None or value == "":
         return None
-    if isinstance(value, bool):
-        raise ValueError("Valor booleano não é um inteiro válido.")
+    if isinstance(value, (bool, float)):
+        raise ValueError("Valor não é um inteiro válido.")
     return int(value)
+
+
+def has_control_chars(value: str) -> bool:
+    """Detecta caracteres de controle ASCII (ex.: NUL, CR, LF) em campos de linha única."""
+    return any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
 
 
 def as_str(value) -> str:

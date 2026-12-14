@@ -14,6 +14,8 @@ from app.services.flashcard_service import (
     create_flashcard,
     delete_flashcard,
     get_user_flashcard,
+    normalize_border_radius,
+    normalize_hex_color,
     serialize_flashcard,
     update_flashcard,
 )
@@ -63,6 +65,21 @@ def _editor_context(mode: str, action_url: str, user_id: int) -> dict:
     }
 
 
+def _sanitize_editor_form(form_data: dict) -> dict:
+    """Garante cores e raio válidos antes de re-renderizar atributos style='' no template."""
+    safe = dict(form_data)
+    for field in ("front_color", "back_color"):
+        try:
+            safe[field] = normalize_hex_color(safe.get(field), field=field)
+        except FlashcardError:
+            safe[field] = DEFAULT_CARD_COLOR
+    try:
+        safe["border_radius"] = normalize_border_radius(safe.get("border_radius"))
+    except FlashcardError:
+        safe["border_radius"] = DEFAULT_BORDER_RADIUS
+    return safe
+
+
 def _render_editor_error(err: FlashcardError, form_data: dict, ctx: dict):
     if wants_json():
         return jsonify({"error": err.message, "field": err.field}), err.status_code
@@ -71,7 +88,7 @@ def _render_editor_error(err: FlashcardError, form_data: dict, ctx: dict):
             "cards/create.html",
             error=err.message,
             error_field=err.field,
-            form_data=form_data,
+            form_data=_sanitize_editor_form(form_data),
             **ctx,
         ),
         err.status_code,

@@ -1,6 +1,7 @@
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
+from app.http_utils import parse_optional_int
 from app.services.flashcard_service import (
     CARDS_PER_PAGE,
     VALID_SORT_ORDERS,
@@ -28,8 +29,9 @@ def index():
     active_folder = None
     if raw_folder_id is not None and raw_folder_id != "":
         try:
-            parsed_folder_id = int(raw_folder_id)
-            active_folder = get_user_folder(current_user.id, parsed_folder_id)
+            parsed_folder_id = parse_optional_int(raw_folder_id)
+            if parsed_folder_id is not None:
+                active_folder = get_user_folder(current_user.id, parsed_folder_id)
         except (TypeError, ValueError, FolderError):
             flash("Pasta não encontrada.", "error")
             return redirect(url_for("main.index"))

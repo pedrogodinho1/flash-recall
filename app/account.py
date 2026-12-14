@@ -1,7 +1,9 @@
 import time
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
-from flask_login import current_user, login_required, login_user, logout_user
+from flask_login import current_user, login_required, login_user
+
+from app.extensions import clear_authenticated_session
 
 from app.http_utils import as_str, get_payload, is_rate_limit_enabled, wants_json
 from app.services.auth_service import (
@@ -35,6 +37,27 @@ _PASSWORD_VERIFY_WINDOW_SECONDS = 300
 _PASSWORD_VERIFY_MAX_ATTEMPTS = 10
 _AVAILABILITY_WINDOW_SECONDS = 60
 _AVAILABILITY_MAX_REQUESTS = 60
+_TOO_MANY_PASSWORD_ATTEMPTS_MSG = "Muitas tentativas incorretas. Aguarde alguns minutos e tente novamente."
+
+
+def _account_error_response(
+    message: str,
+    status_code: int,
+    *,
+    field: str | None = None,
+    json_extra: dict | None = None,
+    **ctx_overrides,
+):
+    """Padroniza respostas de erro em JSON ou HTML re-renderizando a página da conta."""
+    if wants_json():
+        body = {"error": message}
+        if field is not None:
+            body["field"] = field
+        if json_extra:
+            body.update(json_extra)
+        return jsonify(body), status_code
+
+    return render_template("account/index.html", **_account_context(**ctx_overrides)), status_code
 
 
 def _has_valid_password_verification(user_id: int) -> bool:
@@ -99,20 +122,15 @@ def change_username():
     raw_name = as_str(payload.get("name", ""))
 
     try:
-        user, changed = update_username(current_user, raw_name)
+        user, changed = update_username(current_user._get_current_object(), raw_name)
     except AuthError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        return (
-            render_template(
-                "account/index.html",
-                **_account_context(
-                    username_value=raw_name,
-                    username_error=err.message,
-                    editing_username=True,
-                ),
-            ),
+        return _account_error_response(
+            err.message,
             err.status_code,
+            field=err.field,
+            username_value=raw_name,
+            username_error=err.message,
+            editing_username=True,
         )
 
     if wants_json():
@@ -187,20 +205,15 @@ def change_email():
     raw_email = as_str(payload.get("email", ""))
 
     try:
-        user, changed = update_email(current_user, raw_email)
+        user, changed = update_email(current_user._get_current_object(), raw_email)
     except AuthError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        return (
-            render_template(
-                "account/index.html",
-                **_account_context(
-                    email_value=raw_email,
-                    email_error=err.message,
-                    editing_email=True,
-                ),
-            ),
+        return _account_error_response(
+            err.message,
             err.status_code,
+            field=err.field,
+            email_value=raw_email,
+            email_error=err.message,
+            editing_email=True,
         )
 
     if wants_json():
@@ -275,42 +288,32 @@ def verify_password():
     if is_rate_limit_enabled() and auth_limiter.is_limited(
         rate_key, _PASSWORD_VERIFY_MAX_ATTEMPTS, _PASSWORD_VERIFY_WINDOW_SECONDS
     ):
-        message = "Muitas tentativas incorretas. Aguarde alguns minutos e tente novamente."
-        if wants_json():
-            return jsonify({"verified": False, "error": message}), 429
-        return (
-            render_template(
-                "account/index.html",
-                **_account_context(
-                    editing_password=True,
-                    password_step="verify",
-                    password_error=message,
-                    password_error_field="current_password",
-                ),
-            ),
+        return _account_error_response(
+            _TOO_MANY_PASSWORD_ATTEMPTS_MSG,
             429,
+            json_extra={"verified": False},
+            editing_password=True,
+            password_step="verify",
+            password_error=_TOO_MANY_PASSWORD_ATTEMPTS_MSG,
+            password_error_field="current_password",
         )
 
     payload = get_payload()
     try:
-        verify_user_password(current_user, payload.get("current_password", ""))
+        verify_user_password(current_user._get_current_object(), payload.get("current_password", ""))
     except AuthError as err:
         session.pop(_PASSWORD_VERIFIED_SESSION_KEY, None)
         if is_rate_limit_enabled():
             auth_limiter.record(rate_key, _PASSWORD_VERIFY_WINDOW_SECONDS)
-        if wants_json():
-            return jsonify({"verified": False, "error": err.message, "field": err.field}), err.status_code
-        return (
-            render_template(
-                "account/index.html",
-                **_account_context(
-                    editing_password=True,
-                    password_step="verify",
-                    password_error=err.message,
-                    password_error_field=err.field,
-                ),
-            ),
+        return _account_error_response(
+            err.message,
             err.status_code,
+            field=err.field,
+            json_extra={"verified": False},
+            editing_password=True,
+            password_step="verify",
+            password_error=err.message,
+            password_error_field=err.field,
         )
 
     if is_rate_limit_enabled():
@@ -334,71 +337,55 @@ def verify_password():
 @login_required
 def change_password():
     payload = get_payload()
-    verified = _has_valid_password_verification(current_user.id)
+    user = current_user._get_current_object()
+    verified = _has_valid_password_verification(user.id)
 
     if not verified and "current_password" in payload:
         # Aplica o mesmo limite de tentativas da etapa 1 para evitar bypass via POST direto.
-        rate_key = f"password_verify:user:{current_user.id}"
+        rate_key = f"password_verify:user:{user.id}"
         if is_rate_limit_enabled() and auth_limiter.is_limited(
             rate_key, _PASSWORD_VERIFY_MAX_ATTEMPTS, _PASSWORD_VERIFY_WINDOW_SECONDS
         ):
-            message = "Muitas tentativas incorretas. Aguarde alguns minutos e tente novamente."
-            if wants_json():
-                return jsonify({"error": message, "field": "current_password"}), 429
-            return (
-                render_template(
-                    "account/index.html",
-                    **_account_context(
-                        editing_password=True,
-                        password_step="verify",
-                        password_error=message,
-                        password_error_field="current_password",
-                    ),
-                ),
+            return _account_error_response(
+                _TOO_MANY_PASSWORD_ATTEMPTS_MSG,
                 429,
+                field="current_password",
+                editing_password=True,
+                password_step="verify",
+                password_error=_TOO_MANY_PASSWORD_ATTEMPTS_MSG,
+                password_error_field="current_password",
             )
 
         try:
-            verify_user_password(current_user, payload.get("current_password", ""))
+            verify_user_password(user, payload.get("current_password", ""))
             verified = True
             if is_rate_limit_enabled():
                 auth_limiter.reset(rate_key)
         except AuthError as err:
             if is_rate_limit_enabled():
                 auth_limiter.record(rate_key, _PASSWORD_VERIFY_WINDOW_SECONDS)
-            if wants_json():
-                return jsonify({"error": err.message, "field": err.field}), err.status_code
-            return (
-                render_template(
-                    "account/index.html",
-                    **_account_context(
-                        editing_password=True,
-                        password_step="verify",
-                        password_error=err.message,
-                        password_error_field=err.field,
-                    ),
-                ),
+            return _account_error_response(
+                err.message,
                 err.status_code,
+                field=err.field,
+                editing_password=True,
+                password_step="verify",
+                password_error=err.message,
+                password_error_field=err.field,
             )
 
     if not verified:
         message = "Confirme sua senha atual antes de definir uma nova senha."
-        if wants_json():
-            return jsonify({"error": message, "field": "current_password"}), 403
-        return (
-            render_template(
-                "account/index.html",
-                **_account_context(
-                    editing_password=True,
-                    password_step="verify",
-                    password_error=message,
-                    password_error_field="current_password",
-                ),
-            ),
+        return _account_error_response(
+            message,
             403,
+            field="current_password",
+            editing_password=True,
+            password_step="verify",
+            password_error=message,
+            password_error_field="current_password",
         )
 
-    user = current_user._get_current_object()
     try:
         update_password(
             user,
@@ -406,26 +393,21 @@ def change_password():
             password_confirm=payload.get("password_confirm", ""),
         )
     except AuthError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        return (
-            render_template(
-                "account/index.html",
-                **_account_context(
-                    editing_password=True,
-                    password_step="update",
-                    password_error=err.message,
-                    password_error_field=err.field,
-                ),
-            ),
+        return _account_error_response(
+            err.message,
             err.status_code,
+            field=err.field,
+            editing_password=True,
+            password_step="update",
+            password_error=err.message,
+            password_error_field=err.field,
         )
 
     # Invalida a autorização temporária e renova a sessão atual com a instância real do User
     # (nunca o LocalProxy current_user) para revogar cookies antigos em outros dispositivos.
     session.pop(_PASSWORD_VERIFIED_SESSION_KEY, None)
-    session.permanent = True
-    session.setdefault("session_started_at", int(time.time()))
+    if "session_started_at" in session:
+        session.permanent = True
     keep_remembered = "remember_token" in request.cookies
     login_user(user, remember=keep_remembered)
 
@@ -439,9 +421,8 @@ def change_password():
 @account_bp.post("/switch")
 @login_required
 def switch_account():
-    # Encerra a sessão atual com proteção CSRF para permitir login com outra conta.
-    logout_user()
-    session.clear()
+    # Encerra a sessão atual (incluindo remember_token) com proteção CSRF para login com outra conta.
+    clear_authenticated_session()
     if wants_json():
         return jsonify({"status": "ok", "next": url_for("auth.login")}), 200
 
@@ -452,44 +433,38 @@ def switch_account():
 @account_bp.post("/delete")
 @login_required
 def delete_account():
-    rate_key = f"account_delete:user:{current_user.id}"
+    user = current_user._get_current_object()
+    rate_key = f"account_delete:user:{user.id}"
     if is_rate_limit_enabled() and auth_limiter.is_limited(
         rate_key, _PASSWORD_VERIFY_MAX_ATTEMPTS, _PASSWORD_VERIFY_WINDOW_SECONDS
     ):
-        message = "Muitas tentativas incorretas. Aguarde alguns minutos e tente novamente."
-        if wants_json():
-            return jsonify({"error": message}), 429
-        return (
-            render_template(
-                "account/index.html",
-                **_account_context(deleting_account=True, delete_account_error=message),
-            ),
+        return _account_error_response(
+            _TOO_MANY_PASSWORD_ATTEMPTS_MSG,
             429,
+            deleting_account=True,
+            delete_account_error=_TOO_MANY_PASSWORD_ATTEMPTS_MSG,
         )
 
     payload = get_payload()
-    user_id = current_user.id
+    user_id = user.id
     try:
-        delete_user_account(current_user, payload.get("password", ""))
+        delete_user_account(user, payload.get("password", ""))
     except AuthError as err:
         if is_rate_limit_enabled():
             auth_limiter.record(rate_key, _PASSWORD_VERIFY_WINDOW_SECONDS)
-        if wants_json():
-            return jsonify({"error": err.message, "field": "password"}), err.status_code
-        return (
-            render_template(
-                "account/index.html",
-                **_account_context(deleting_account=True, delete_account_error=err.message),
-            ),
+        return _account_error_response(
+            err.message,
             err.status_code,
+            field="password",
+            deleting_account=True,
+            delete_account_error=err.message,
         )
 
     if is_rate_limit_enabled():
         auth_limiter.reset(rate_key)
 
     invalidate_folder_cache(user_id)
-    logout_user()
-    session.clear()
+    clear_authenticated_session()
     if wants_json():
         return jsonify({"status": "ok", "next": url_for("auth.login")}), 200
 

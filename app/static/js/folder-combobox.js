@@ -135,6 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
+  // Adiciona o atalho visual na barra lateral; as ações completas "..." carregam na próxima navegação.
   const appendToSidebar = (folder) => {
     const sidebarList = document.querySelector("[data-sidebar-folder-list]");
     if (!sidebarList) return;

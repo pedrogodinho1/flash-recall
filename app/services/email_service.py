@@ -6,6 +6,8 @@ import ssl
 
 from flask import current_app
 
+from app.http_utils import has_control_chars
+
 
 class EmailDeliveryError(Exception):
     """Erro ao configurar ou entregar uma mensagem via SMTP."""
@@ -151,12 +153,19 @@ def send_password_reset_email(
             "Remetente de e-mail (MAIL_FROM_EMAIL ou MAIL_SMTP_USERNAME) não configurado."
         )
 
-    msg = _build_password_reset_message(
-        from_name=from_name,
-        from_email=from_email,
-        to_email=to_email,
-        user_name=user_name,
-        reset_url=reset_url,
-        expiration_minutes=expiration_minutes,
-    )
+    # Impede header injection caso variáveis de ambiente contenham quebras de linha.
+    if has_control_chars(from_email) or has_control_chars(from_name) or has_control_chars(to_email):
+        raise EmailDeliveryError("Cabeçalhos de e-mail inválidos (caracteres de controle não permitidos).")
+
+    try:
+        msg = _build_password_reset_message(
+            from_name=from_name,
+            from_email=from_email,
+            to_email=to_email,
+            user_name=user_name,
+            reset_url=reset_url,
+            expiration_minutes=expiration_minutes,
+        )
+    except ValueError as exc:
+        raise EmailDeliveryError(f"Cabeçalho de e-mail inválido: {exc}") from exc
     send_email_message(msg)

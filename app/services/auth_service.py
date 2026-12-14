@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
-from app.http_utils import as_str
+from app.http_utils import as_str, has_control_chars
 from app.models import Flashcard, Folder, User
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -41,9 +41,13 @@ def normalize_email(email) -> str:
 
 def validate_username(name) -> str:
     clean_name = as_str(name).strip()
-    if len(clean_name) < MIN_NAME_LENGTH or len(clean_name) > MAX_NAME_LENGTH:
+    if (
+        len(clean_name) < MIN_NAME_LENGTH
+        or len(clean_name) > MAX_NAME_LENGTH
+        or has_control_chars(clean_name)
+    ):
         raise AuthError(
-            f"O nome de usuário deve ter entre {MIN_NAME_LENGTH} e {MAX_NAME_LENGTH} caracteres.",
+            f"O nome de usuário deve ter entre {MIN_NAME_LENGTH} e {MAX_NAME_LENGTH} caracteres válidos.",
             status_code=400,
             field="name",
         )
@@ -63,9 +67,35 @@ def is_username_available(name: str, exclude_user_id: int | None = None) -> bool
 
 def validate_email(email) -> str:
     normalized_email = normalize_email(email)
-    if len(normalized_email) > MAX_EMAIL_LENGTH or not _EMAIL_RE.match(normalized_email):
+    if (
+        len(normalized_email) > MAX_EMAIL_LENGTH
+        or has_control_chars(normalized_email)
+        or not _EMAIL_RE.match(normalized_email)
+    ):
         raise AuthError("Informe um e-mail válido.", status_code=400, field="email")
     return normalized_email
+
+
+def _validate_new_password(
+    password,
+    password_confirm=None,
+    *,
+    field: str = "password",
+    require_confirm: bool = False,
+) -> str:
+    raw_password = as_str(password)
+    if len(raw_password) < MIN_PASSWORD_LENGTH or len(raw_password) > MAX_PASSWORD_LENGTH:
+        label = "A nova senha" if field == "new_password" else "A senha"
+        raise AuthError(
+            f"{label} deve ter entre {MIN_PASSWORD_LENGTH} e {MAX_PASSWORD_LENGTH} caracteres.",
+            status_code=400,
+            field=field,
+        )
+
+    if (require_confirm or password_confirm is not None) and raw_password != as_str(password_confirm):
+        raise AuthError("As senhas não conferem.", status_code=400, field="password_confirm")
+
+    return raw_password
 
 
 def is_email_available(email: str, exclude_user_id: int | None = None) -> bool:
@@ -88,18 +118,7 @@ def validate_registration_data(
 ) -> tuple[str, str]:
     clean_name = validate_username(name)
     normalized_email = validate_email(email)
-    raw_password = as_str(password)
-
-    if len(raw_password) < MIN_PASSWORD_LENGTH or len(raw_password) > MAX_PASSWORD_LENGTH:
-        raise AuthError(
-            f"A senha deve ter entre {MIN_PASSWORD_LENGTH} e {MAX_PASSWORD_LENGTH} caracteres.",
-            status_code=400,
-            field="password",
-        )
-
-    if password_confirm is not None and raw_password != as_str(password_confirm):
-        raise AuthError("As senhas não conferem.", status_code=400, field="password_confirm")
-
+    _validate_new_password(password, password_confirm, field="password")
     return clean_name, normalized_email
 
 
@@ -215,18 +234,12 @@ def verify_user_password(user: User, current_password) -> None:
 
 def update_password(user: User, new_password, password_confirm) -> User:
     """Valida e atualiza a senha do usuário, exigindo confirmação e senha diferente da atual."""
-    raw_new = as_str(new_password)
-    raw_confirm = as_str(password_confirm)
-
-    if len(raw_new) < MIN_PASSWORD_LENGTH or len(raw_new) > MAX_PASSWORD_LENGTH:
-        raise AuthError(
-            f"A nova senha deve ter entre {MIN_PASSWORD_LENGTH} e {MAX_PASSWORD_LENGTH} caracteres.",
-            status_code=400,
-            field="new_password",
-        )
-
-    if raw_new != raw_confirm:
-        raise AuthError("As senhas não conferem.", status_code=400, field="password_confirm")
+    raw_new = _validate_new_password(
+        new_password,
+        password_confirm,
+        field="new_password",
+        require_confirm=True,
+    )
 
     if user.check_password(raw_new):
         raise AuthError(
@@ -284,7 +297,7 @@ def verify_password_reset_token(
 
     uid = data.get("uid")
     fp = data.get("fp")
-    if not isinstance(uid, int) or not isinstance(fp, str):
+    if isinstance(uid, bool) or not isinstance(uid, int) or not isinstance(fp, str):
         return None
 
     user = db.session.get(User, uid)
@@ -299,19 +312,12 @@ def verify_password_reset_token(
 
 def reset_user_password(user: User, new_password, password_confirm) -> User:
     """Redefine a senha via link de recuperação com validação de tamanho e confirmação."""
-    raw_new = as_str(new_password)
-    raw_confirm = as_str(password_confirm)
-
-    if len(raw_new) < MIN_PASSWORD_LENGTH or len(raw_new) > MAX_PASSWORD_LENGTH:
-        raise AuthError(
-            f"A nova senha deve ter entre {MIN_PASSWORD_LENGTH} e {MAX_PASSWORD_LENGTH} caracteres.",
-            status_code=400,
-            field="password",
-        )
-
-    if raw_new != raw_confirm:
-        raise AuthError("As senhas não conferem.", status_code=400, field="password_confirm")
-
+    raw_new = _validate_new_password(
+        new_password,
+        password_confirm,
+        field="password",
+        require_confirm=True,
+    )
     user.set_password(raw_new)
     db.session.commit()
     return user
@@ -349,8 +355,15 @@ def authenticate_user(email, password) -> User:
 
 
 def is_safe_redirect_url(target: str | None, host_url: str) -> bool:
-    """Impede Open Redirect validando que o destino pertence ao mesmo host da aplicação."""
-    if not isinstance(target, str) or not target or "\\" in target:
+    """Impede Open Redirect validando que o destino pertence ao mesmo host e sem caracteres perigosos."""
+    if (
+        not isinstance(target, str)
+        or not target
+        or target != target.strip()
+        or "\\" in target
+        or has_control_chars(target)
+        or target.startswith("//")
+    ):
         return False
 
     ref_url = urlparse(host_url)
@@ -358,6 +371,7 @@ def is_safe_redirect_url(target: str | None, host_url: str) -> bool:
     return (
         test_url.scheme in ("http", "https")
         and ref_url.netloc == test_url.netloc
+        and not test_url.path.startswith("//")
     )
 
 

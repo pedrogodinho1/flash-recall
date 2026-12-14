@@ -3,7 +3,7 @@ from sqlalchemy import delete as sa_delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
-from app.http_utils import as_str
+from app.http_utils import as_str, has_control_chars
 from app.models import Flashcard, Folder
 
 DEFAULT_FOLDER_NAME = "Principal"
@@ -132,18 +132,23 @@ def get_user_folder(user_id: int, folder_id: int) -> Folder:
     return folder
 
 
+def _validate_folder_name(name) -> str:
+    clean_name = as_str(name).strip()
+    if not clean_name or len(clean_name) > MAX_FOLDER_NAME_LENGTH or has_control_chars(clean_name):
+        raise FolderError(
+            f"O nome da pasta deve ter entre 1 e {MAX_FOLDER_NAME_LENGTH} caracteres válidos.",
+            status_code=400,
+            field="name",
+        )
+    return clean_name
+
+
 def create_folder(
     user_id: int,
     name,
     parent_id: int | None = None,
 ) -> Folder:
-    clean_name = as_str(name).strip()
-    if not clean_name or len(clean_name) > MAX_FOLDER_NAME_LENGTH:
-        raise FolderError(
-            f"O nome da pasta deve ter entre 1 e {MAX_FOLDER_NAME_LENGTH} caracteres.",
-            status_code=400,
-            field="name",
-        )
+    clean_name = _validate_folder_name(name)
 
     if parent_id is not None:
         get_user_folder(user_id, parent_id)
@@ -165,13 +170,7 @@ def rename_folder(user_id: int, folder_id: int, new_name) -> Folder:
     folder = get_user_folder(user_id, folder_id)
     _ensure_not_default(folder)
 
-    clean_name = as_str(new_name).strip()
-    if not clean_name or len(clean_name) > MAX_FOLDER_NAME_LENGTH:
-        raise FolderError(
-            f"O nome da pasta deve ter entre 1 e {MAX_FOLDER_NAME_LENGTH} caracteres.",
-            status_code=400,
-            field="name",
-        )
+    clean_name = _validate_folder_name(new_name)
 
     _ensure_unique_folder_name(user_id, clean_name, folder.parent_id, exclude_folder_id=folder.id)
 

@@ -11,6 +11,7 @@ from app.services.folder_service import (
     serialize_folder,
 )
 
+# Rotas POST protegidas por autenticação e CSRF para gestão da hierarquia de pastas do usuário.
 folders_bp = Blueprint("folders", __name__, url_prefix="/folders")
 
 
@@ -19,6 +20,13 @@ def _parse_optional_parent_id(raw_value) -> int | None:
         return parse_optional_int(raw_value)
     except (TypeError, ValueError) as exc:
         raise FolderError("Pasta pai inválida.", status_code=400, field="parent_id") from exc
+
+
+def _folder_error_response(err: FolderError):
+    if wants_json():
+        return jsonify({"error": err.message, "field": err.field}), err.status_code
+    flash(err.message, "error")
+    return redirect(url_for("main.index"))
 
 
 @folders_bp.post("/new")
@@ -33,10 +41,7 @@ def create():
             parent_id=parent_id,
         )
     except FolderError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        flash(err.message, "error")
-        return redirect(url_for("main.index"))
+        return _folder_error_response(err)
 
     if wants_json():
         return jsonify({"folder": serialize_folder(folder)}), 201
@@ -56,10 +61,7 @@ def rename(folder_id: int):
             new_name=payload.get("name", ""),
         )
     except FolderError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        flash(err.message, "error")
-        return redirect(url_for("main.index"))
+        return _folder_error_response(err)
 
     if wants_json():
         return jsonify({"folder": serialize_folder(folder)}), 200
@@ -80,10 +82,7 @@ def move(folder_id: int):
             target_parent_id=target_parent_id,
         )
     except FolderError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        flash(err.message, "error")
-        return redirect(url_for("main.index"))
+        return _folder_error_response(err)
 
     if wants_json():
         return jsonify({"folder": serialize_folder(folder)}), 200
@@ -109,10 +108,7 @@ def delete(folder_id: int):
             target_folder_id=target_folder_id,
         )
     except FolderError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        flash(err.message, "error")
-        return redirect(url_for("main.index"))
+        return _folder_error_response(err)
 
     if wants_json():
         return jsonify({"status": "ok", **result}), 200

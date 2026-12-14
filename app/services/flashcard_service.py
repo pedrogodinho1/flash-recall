@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
-from app.http_utils import as_str, escape_like
+from app.http_utils import as_str, escape_like, has_control_chars
 from app.models import Flashcard
 from app.services.folder_service import (
     FolderError,
@@ -90,8 +90,8 @@ def normalize_border_radius(value) -> int:
     """Garante que o arredondamento fique dentro do limite permitido (0px a 16px)."""
     if value is None or value == "":
         return DEFAULT_BORDER_RADIUS
-    # Rejeita bool explicitamente porque em Python isinstance(True, int) é True.
-    if isinstance(value, bool):
+    # Rejeita bool e float explicitamente (evita True -> 1 e truncamento silencioso 8.7 -> 8).
+    if isinstance(value, (bool, float)):
         raise FlashcardError(
             f"O arredondamento deve ser um número entre {MIN_BORDER_RADIUS} e {MAX_BORDER_RADIUS}px.",
             status_code=400,
@@ -127,9 +127,9 @@ def _validate_card_fields(
     clean_front = as_str(front).strip()
     clean_back = as_str(back).strip()
 
-    if not clean_title or len(clean_title) > MAX_TITLE_LENGTH:
+    if not clean_title or len(clean_title) > MAX_TITLE_LENGTH or has_control_chars(clean_title):
         raise FlashcardError(
-            f"O nome do card deve ter entre 1 e {MAX_TITLE_LENGTH} caracteres.",
+            f"O nome do card deve ter entre 1 e {MAX_TITLE_LENGTH} caracteres válidos.",
             status_code=400,
             field="title",
         )

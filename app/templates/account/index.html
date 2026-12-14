@@ -6,7 +6,7 @@
 {% block content %}
 <section class="border-b border-hairline pb-7">
   <p class="editorial-label mb-2">Conta</p>
-  <h1 class="font-display text-4xl font-semibold tracking-tight text-ink md:text-5xl">
+  <h1 class="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl md:text-5xl">
     Minha Conta
   </h1>
 </section>
@@ -21,11 +21,11 @@
       </h2>
     </div>
 
-    <div class="paper-card p-6 sm:p-7" data-username-panel>
+    <div class="paper-card p-5 sm:p-7" data-username-panel>
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="min-w-0">
           <p class="editorial-label">Nome de usuário</p>
-          <p class="mt-1.5 truncate font-serif text-2xl text-ink" data-current-username-display>
+          <p class="mt-1.5 truncate font-serif text-xl text-ink sm:text-2xl" data-current-username-display>
             {{ current_user.name }}
           </p>
         </div>
@@ -102,7 +102,7 @@
           <button
             type="submit"
             data-username-submit
-            class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-50"
+            class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
           >
             Salvar alterações
           </button>
@@ -129,11 +129,11 @@
 
     <div class="paper-card divide-y divide-hairline">
       {# E-mail da conta #}
-      <div class="p-6 sm:p-7" data-email-panel>
+      <div class="p-5 sm:p-7" data-email-panel>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="min-w-0">
             <p class="editorial-label">E-mail</p>
-            <p class="mt-1.5 truncate font-serif text-xl text-ink" data-current-email-display>
+            <p class="mt-1.5 truncate font-serif text-lg text-ink sm:text-xl" data-current-email-display>
               {{ current_user.email }}
             </p>
           </div>
@@ -199,7 +199,7 @@
             <button
               type="submit"
               data-email-submit
-              class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-50"
+              class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
             >
               Salvar alterações
             </button>
@@ -215,7 +215,7 @@
       </div>
 
       {# Senha da conta #}
-      <div class="p-6 sm:p-7" data-password-panel>
+      <div class="p-5 sm:p-7" data-password-panel>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="min-w-0">
             <p class="editorial-label">Senha</p>
@@ -307,7 +307,7 @@
                 type="submit"
                 data-password-verify-submit
                 disabled
-                class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-50"
+                class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
               >
                 Continuar
               </button>
@@ -419,7 +419,7 @@
                 type="submit"
                 data-password-update-submit
                 disabled
-                class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-50"
+                class="btn-primary px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em]"
               >
                 Salvar nova senha
               </button>
@@ -448,7 +448,7 @@
 
     <div class="paper-card divide-y divide-hairline">
       {# Trocar conta da sessão #}
-      <div class="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+      <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
         <div class="min-w-0">
           <p class="editorial-label">Trocar conta</p>
           <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
@@ -468,7 +468,7 @@
       </div>
 
       {# Sair da conta #}
-      <div class="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+      <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
         <div class="min-w-0">
           <p class="editorial-label">Sair da conta</p>
           <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
@@ -488,7 +488,7 @@
       </div>
 
       {# Excluir conta permanentemente #}
-      <div class="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+      <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
         <div class="min-w-0">
           <p class="editorial-label text-danger">Excluir conta</p>
           <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
@@ -582,7 +582,7 @@
         </div>
       </div>
 
-      <div class="mt-6 flex items-center justify-end gap-3">
+      <div class="mt-6 flex flex-wrap items-center justify-end gap-3">
         <button type="button" data-delete-account-close class="btn-secondary px-4 py-2 text-sm">
           Cancelar
         </button>
@@ -590,7 +590,7 @@
           type="submit"
           data-delete-account-submit
           disabled
-          class="btn-danger px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          class="btn-danger px-4 py-2 text-sm"
         >
           Excluir permanentemente
         </button>

@@ -1,8 +1,10 @@
 import time
 
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, session, url_for
-from flask_login import current_user, login_required, login_user, logout_user
+from flask_login import current_user, login_required, login_user
 from flask_wtf.csrf import generate_csrf
+
+from app.extensions import clear_authenticated_session
 
 from app.http_utils import (
     as_str,
@@ -48,6 +50,35 @@ _FORGOT_MAX_PER_IP = 10
 _FORGOT_MAX_PER_EMAIL = 5
 _RESET_WINDOW_SECONDS = 900
 _RESET_MAX_PER_IP = 20
+_SMTP_UNAVAILABLE_MSG = (
+    "Não foi possível enviar o e-mail de redefinição no momento. "
+    "Verifique a configuração SMTP ou tente novamente mais tarde."
+)
+
+
+def _start_authenticated_session(user, *, remember: bool = False) -> None:
+    """Reinicia a sessão (anti-session fixation) com duração absoluta configurada de 7 dias."""
+    session.clear()
+    session.permanent = True
+    session["session_started_at"] = int(time.time())
+    login_user(user, remember=remember)
+
+
+def _forgot_error_response(message: str, status_code: int, raw_email: str, field: str | None = None):
+    if wants_json():
+        body = {"error": message}
+        if field:
+            body["field"] = field
+        return jsonify(body), status_code
+    return (
+        render_template(
+            "auth/forgot_password.html",
+            error=message,
+            error_field=field,
+            form_data={"email": raw_email},
+        ),
+        status_code,
+    )
 
 
 @auth_bp.get("/csrf-token")
@@ -118,11 +149,7 @@ def register():
     if is_rate_limit_enabled():
         auth_limiter.record(ip_key, _REGISTER_WINDOW_SECONDS)
 
-    # Limpa qualquer estado anônimo anterior antes de iniciar sessão autenticada (anti-session fixation).
-    session.clear()
-    session.permanent = True
-    session["session_started_at"] = int(time.time())
-    login_user(user)
+    _start_authenticated_session(user)
     if wants_json():
         return jsonify({"user": serialize_user(user)}), 201
 
@@ -201,10 +228,7 @@ def login():
     if is_rate_limit_enabled() and normalized_email:
         auth_limiter.reset(account_key)
 
-    session.clear()
-    session.permanent = True
-    session["session_started_at"] = int(time.time())
-    login_user(user, remember=remember)
+    _start_authenticated_session(user, remember=remember)
     destination = safe_next or url_for("main.index")
 
     if wants_json():
@@ -217,9 +241,8 @@ def login():
 @auth_bp.post("/logout")
 @login_required
 def logout():
-    # Logout via POST + limpeza total da sessão evita CSRF de logout e resíduos em cookies.
-    logout_user()
-    session.clear()
+    # Logout via POST com limpeza de sessão antes do logout_user() garante remoção do remember_token.
+    clear_authenticated_session()
     if wants_json():
         return jsonify({"status": "ok"}), 200
 
@@ -253,17 +276,7 @@ def forgot_password():
     try:
         normalized_email = validate_email(raw_email)
     except AuthError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        return (
-            render_template(
-                "auth/forgot_password.html",
-                error=err.message,
-                error_field=err.field,
-                form_data={"email": raw_email},
-            ),
-            err.status_code,
-        )
+        return _forgot_error_response(err.message, err.status_code, raw_email, field=err.field)
 
     ip = get_client_ip()
     ip_key = f"forgot:ip:{ip}"
@@ -273,16 +286,10 @@ def forgot_password():
         auth_limiter.is_limited(ip_key, _FORGOT_MAX_PER_IP, _FORGOT_WINDOW_SECONDS)
         or auth_limiter.is_limited(email_key, _FORGOT_MAX_PER_EMAIL, _FORGOT_WINDOW_SECONDS)
     ):
-        message = "Muitas solicitações de recuperação de senha. Aguarde alguns minutos e tente novamente."
-        if wants_json():
-            return jsonify({"error": message}), 429
-        return (
-            render_template(
-                "auth/forgot_password.html",
-                error=message,
-                form_data={"email": raw_email},
-            ),
+        return _forgot_error_response(
+            "Muitas solicitações de recuperação de senha. Aguarde alguns minutos e tente novamente.",
             429,
+            raw_email,
         )
 
     if is_rate_limit_enabled():
@@ -291,20 +298,7 @@ def forgot_password():
 
     # Verifica configuração SMTP antes de consultar o usuário para não vazar se o e-mail existe.
     if not is_email_configured():
-        error_msg = (
-            "Não foi possível enviar o e-mail de redefinição no momento. "
-            "Verifique a configuração SMTP ou tente novamente mais tarde."
-        )
-        if wants_json():
-            return jsonify({"error": error_msg}), 503
-        return (
-            render_template(
-                "auth/forgot_password.html",
-                error=error_msg,
-                form_data={"email": raw_email},
-            ),
-            503,
-        )
+        return _forgot_error_response(_SMTP_UNAVAILABLE_MSG, 503, raw_email)
 
     user = find_user_by_email(normalized_email)
     if user is not None:
@@ -319,20 +313,7 @@ def forgot_password():
             )
         except EmailDeliveryError:
             current_app.logger.exception("Falha ao enviar e-mail de redefinição de senha.")
-            error_msg = (
-                "Não foi possível enviar o e-mail de redefinição no momento. "
-                "Verifique a configuração SMTP ou tente novamente mais tarde."
-            )
-            if wants_json():
-                return jsonify({"error": error_msg}), 503
-            return (
-                render_template(
-                    "auth/forgot_password.html",
-                    error=error_msg,
-                    form_data={"email": raw_email},
-                ),
-                503,
-            )
+            return _forgot_error_response(_SMTP_UNAVAILABLE_MSG, 503, raw_email)
 
     # Mensagem neutra para não expor se um e-mail específico possui conta cadastrada.
     success_msg = (
@@ -431,9 +412,7 @@ def reset_password(token: str):
             err.status_code,
         )
 
-    if current_user.is_authenticated:
-        logout_user()
-    session.clear()
+    clear_authenticated_session()
 
     success_msg = "Senha alterada com sucesso! Agora você já pode entrar com sua nova senha."
     if wants_json():

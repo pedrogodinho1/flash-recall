@@ -1,7 +1,7 @@
 import hmac
 
-from flask import flash, jsonify, redirect, request, url_for
-from flask_login import LoginManager
+from flask import flash, jsonify, redirect, request, session, url_for
+from flask_login import LoginManager, logout_user
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
@@ -21,6 +21,12 @@ login_manager.login_message = "Faça login para acessar esta página."
 login_manager.login_message_category = "info"
 # `strong` invalida a sessão se IP ou User-Agent mudarem de forma inesperada.
 login_manager.session_protection = "strong"
+
+
+def clear_authenticated_session() -> None:
+    """Limpa a sessão antes de logout_user() para preservar session['_remember'] = 'clear'."""
+    session.clear()
+    logout_user()
 
 
 @login_manager.user_loader

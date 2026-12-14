@@ -4,14 +4,17 @@ import time
 
 
 class SlidingWindowLimiter:
-    """Limitador em memória por janela deslizante com limpeza periódica contra crescimento ilimitado."""
+    """Limitador em memória por janela deslizante com varredura periódica e teto rígido de chaves."""
 
     _SWEEP_THRESHOLD = 1024
+    _SWEEP_INTERVAL_SECONDS = 30.0
+    _MAX_BUCKETS = 10000
 
     def __init__(self) -> None:
         # Armazena (fila_de_timestamps, timestamp_de_expiracao) por chave.
         self._buckets: dict[str, tuple[deque[float], float]] = {}
         self._lock = Lock()
+        self._next_sweep_at = 0.0
 
     def _sweep_expired(self, now: float) -> None:
         expired_keys = [
@@ -21,6 +24,7 @@ class SlidingWindowLimiter:
         ]
         for key in expired_keys:
             self._buckets.pop(key, None)
+        self._next_sweep_at = now + self._SWEEP_INTERVAL_SECONDS
 
     def _prune(self, key: str, now: float, window_seconds: int) -> deque[float] | None:
         entry = self._buckets.get(key)
@@ -45,11 +49,16 @@ class SlidingWindowLimiter:
     def record(self, key: str, window_seconds: int) -> None:
         now = time.monotonic()
         with self._lock:
-            if len(self._buckets) >= self._SWEEP_THRESHOLD:
+            if len(self._buckets) >= self._SWEEP_THRESHOLD and now >= self._next_sweep_at:
                 self._sweep_expired(now)
 
             bucket = self._prune(key, now, window_seconds)
             if bucket is None:
+                if len(self._buckets) >= self._MAX_BUCKETS:
+                    self._sweep_expired(now)
+                    while len(self._buckets) >= self._MAX_BUCKETS:
+                        oldest_key = next(iter(self._buckets))
+                        self._buckets.pop(oldest_key, None)
                 bucket = deque()
             bucket.append(now)
             self._buckets[key] = (bucket, now + window_seconds)
@@ -61,6 +70,7 @@ class SlidingWindowLimiter:
     def clear_all(self) -> None:
         with self._lock:
             self._buckets.clear()
+            self._next_sweep_at = 0.0
 
 
 auth_limiter = SlidingWindowLimiter()
