@@ -1,6 +1,6 @@
 // Controla abertura/fechamento do menu lateral, criação de pasta, menu "..." e seletores Paper & Ink.
 document.addEventListener("DOMContentLoaded", () => {
-  const sidebar = document.querySelector("[data-sidebar]");
+  const sidebar = document.querySelector("aside[data-sidebar]");
   const triggers = document.querySelectorAll("[data-sidebar-toggle]");
   const backdrop = document.querySelector("[data-sidebar-backdrop]");
   if (!sidebar || !triggers.length) return;
@@ -25,8 +25,16 @@ document.addEventListener("DOMContentLoaded", () => {
     // Bloqueia a rolagem da página por trás do drawer quando o menu lateral abre em telas menores.
     document.body.classList.toggle("overflow-hidden", !desktopMq.matches && isOpen);
 
+    if (desktopMq.matches) {
+      document.documentElement.dataset.sidebarState = isOpen ? "open" : "closed";
+    }
+
     if (persistDesktop && desktopMq.matches) {
-      localStorage.setItem(STORAGE_KEY, String(isOpen));
+      try {
+        localStorage.setItem(STORAGE_KEY, String(isOpen));
+      } catch {
+        // Segue aplicando na sessão atual mesmo sem armazenamento local disponível.
+      }
     }
 
     if (!isOpen) {
@@ -428,7 +436,12 @@ document.addEventListener("DOMContentLoaded", () => {
   // --- Inicialização e eventos globais ---
   const initForViewport = () => {
     if (desktopMq.matches) {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      let saved = null;
+      try {
+        saved = localStorage.getItem(STORAGE_KEY);
+      } catch {
+        saved = null;
+      }
       applyState(saved !== "false", false);
     } else {
       applyState(false, false);
@@ -436,6 +449,9 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   initForViewport();
+  // Força layout do estado inicial antes de habilitar as transições CSS (elimina animação ao recarregar).
+  void sidebar.offsetWidth;
+  document.documentElement.dataset.sidebarReady = "true";
   desktopMq.addEventListener("change", initForViewport);
 
   triggers.forEach((btn) => {
