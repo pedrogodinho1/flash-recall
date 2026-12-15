@@ -1,9 +1,32 @@
+# Ambiente e segredos
 .env
+.env.*
+!.env.example
+
+# Python e testes
 .venv/
-.vscode
-skills/
 __pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.coverage
+
+# Node e artefatos gerados
 node_modules/
 app/static/css/output.css
+
+# Banco de dados local (SQLite / WAL)
 instance/
 *.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Logs, editor e arquivos locais
+*.log
+.vscode/
+skills/
+
+# Sistema operacional
+Thumbs.db
+.DS_Store
