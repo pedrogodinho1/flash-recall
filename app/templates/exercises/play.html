@@ -1,0 +1,170 @@
+{# Execução do exercício de memorização com giro vertical 3D e resposta livre (até 200 caracteres). #}
+{% extends "base.html" %}
+
+{% block title %}Flash Recall - {{ exercise.name }}{% endblock %}
+
+{% block content %}
+<div
+  data-exercise-player
+  data-max-answer-length="{{ max_answer_length }}"
+  class="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center py-2 sm:py-4"
+>
+  {# Etapa ativa da rodada: progresso, card 3D (sem X e sem fechar clicando fora) e caixa de resposta. #}
+  <section data-exercise-stage aria-label="Rodada do exercício de memorização">
+    <div class="mb-5">
+      <div class="flex items-center justify-between gap-4">
+        <p class="editorial-label truncate">{{ exercise.name }}</p>
+        <span data-exercise-progress class="editorial-label shrink-0 font-mono text-ink">
+          Card 1 de {{ cards|length }}
+        </span>
+      </div>
+      <div class="mt-2.5 h-[2px] w-full overflow-hidden bg-hairline">
+        <div
+          data-exercise-progress-bar
+          class="exercise-progress-fill h-full bg-ink"
+          style="width: {{ (100 / cards|length)|round(2) }}%;"
+        ></div>
+      </div>
+    </div>
+
+    <div
+      data-exercise-card
+      data-face="front"
+      class="card-flip-scene block w-full select-none focus-visible:outline-none"
+    >
+      <div class="card-flip-inner">
+        <article
+          data-exercise-face="front"
+          aria-hidden="false"
+          class="card-surface card-flip-face card-flip-face--front flex min-h-[240px] min-w-0 flex-col justify-between overflow-hidden p-5 sm:min-h-[260px] sm:p-7"
+        >
+          <div class="flex min-w-0 items-center justify-between gap-4 border-b border-current/15 pb-3">
+            <span data-exercise-card-title class="min-w-0 truncate text-xs font-medium uppercase tracking-[0.16em] opacity-75"></span>
+            <span class="shrink-0 text-[11px] font-medium uppercase tracking-[0.18em] opacity-65">
+              Frente
+            </span>
+          </div>
+
+          <div class="my-6 flex min-w-0 flex-1 items-center">
+            <p data-exercise-card-front class="w-full whitespace-pre-line wrap-anywhere font-serif text-lg leading-relaxed sm:text-xl"></p>
+          </div>
+
+          <div class="border-t border-current/15 pt-3">
+            <span class="text-[11px] uppercase tracking-[0.18em] opacity-60">
+              Escreva sua resposta abaixo
+            </span>
+          </div>
+        </article>
+
+        <article
+          data-exercise-face="back"
+          aria-hidden="true"
+          class="card-surface card-flip-face card-flip-face--back flex min-h-[240px] min-w-0 flex-col justify-between overflow-hidden p-5 sm:min-h-[260px] sm:p-7"
+        >
+          <div class="flex min-w-0 items-center justify-between gap-4 border-b border-current/15 pb-3">
+            <span data-exercise-card-title class="min-w-0 truncate text-xs font-medium uppercase tracking-[0.16em] opacity-75"></span>
+            <span class="shrink-0 text-[11px] font-medium uppercase tracking-[0.18em] opacity-65">
+              Verso
+            </span>
+          </div>
+
+          <div class="my-6 flex min-w-0 flex-1 items-center">
+            <p data-exercise-card-back class="w-full whitespace-pre-line wrap-anywhere font-serif text-lg leading-relaxed sm:text-xl"></p>
+          </div>
+
+          <div class="border-t border-current/15 pt-3">
+            <span class="text-[11px] uppercase tracking-[0.18em] opacity-60">
+              Compare com a sua resposta
+            </span>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div class="paper-card mt-5 p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-3">
+        <label for="exercise-answer-input" class="editorial-label text-ink">
+          O que está no verso deste card?
+        </label>
+        <span data-answer-counter class="editorial-label font-mono">
+          0/{{ max_answer_length }}
+        </span>
+      </div>
+
+      <textarea
+        id="exercise-answer-input"
+        data-exercise-answer
+        rows="3"
+        maxlength="{{ max_answer_length }}"
+        placeholder="Digite aqui o que você lembra sobre o verso do card..."
+        class="paper-input mt-2.5 resize-none leading-relaxed"
+      ></textarea>
+
+      <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p data-answer-hint class="text-xs text-ink-muted">
+          Digite sua resposta para liberar o verso do card.
+        </p>
+
+        <div class="flex items-center justify-end gap-3">
+          <button
+            type="button"
+            data-exercise-verify
+            disabled
+            class="btn-primary px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em]"
+          >
+            Verificar resposta
+          </button>
+
+          <button
+            type="button"
+            data-exercise-next
+            hidden
+            class="btn-primary px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em]"
+          >
+            Próximo card
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# Tela final da rodada com opções de jogar novamente ou voltar ao início. #}
+  <section
+    data-exercise-complete
+    hidden
+    aria-label="Rodada concluída"
+    class="paper-card border-hairline-strong p-8 text-center sm:p-10"
+  >
+    <p class="editorial-label">Rodada concluída</p>
+    <h1 class="mt-2.5 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+      Fim da rodada
+    </h1>
+    <p class="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink-muted sm:text-base">
+      Você revisou todos os <span data-exercise-total-count class="font-medium text-ink">{{ cards|length }}</span>
+      cards deste exercício. Deseja jogar novamente ou voltar ao início?
+    </p>
+
+    <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+      <button
+        type="button"
+        data-exercise-restart
+        class="btn-primary px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em]"
+      >
+        Jogar novamente
+      </button>
+      <a
+        href="{{ url_for('main.index') }}"
+        class="btn-secondary px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em]"
+      >
+        Voltar ao início
+      </a>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {# Dados dos cards serializados em bloco JSON não executável (compatível com CSP script-src 'self'). #}
+  <script id="exercise-cards-data" type="application/json">{{ cards|tojson }}</script>
+  <script src="{{ url_for('static', filename='js/exercise-play.js') }}" defer></script>
+{% endblock %}

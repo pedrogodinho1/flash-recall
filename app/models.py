@@ -43,6 +43,11 @@ class User(UserMixin, db.Model):
         back_populates="user",
         cascade="all, delete-orphan",
     )
+    exercises: Mapped[list["Exercise"]] = relationship(
+        "Exercise",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
 
     __table_args__ = (
         # Impede nomes de usuário duplicados (case-insensitive) diretamente no banco.
@@ -185,6 +190,12 @@ class Flashcard(db.Model):
 
     user: Mapped["User"] = relationship("User", back_populates="flashcards")
     folder: Mapped["Folder | None"] = relationship("Folder", back_populates="flashcards")
+    exercise_links: Mapped[list["ExerciseCard"]] = relationship(
+        "ExerciseCard",
+        back_populates="flashcard",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
     __table_args__ = (
         # Garante unicidade case-insensitive do título por usuário diretamente no banco.
@@ -201,3 +212,78 @@ class Flashcard(db.Model):
 
     def __repr__(self) -> str:
         return f"<Flashcard id={self.id}>"
+
+
+class Exercise(db.Model):
+    __tablename__ = "exercises"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(
+        String(120),
+        nullable=False,
+        default="Exercício de memorização",
+        server_default="Exercício de memorização",
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=_utc_now,
+        onupdate=_utc_now,
+        nullable=False,
+    )
+
+    user: Mapped["User"] = relationship("User", back_populates="exercises")
+    exercise_cards: Mapped[list["ExerciseCard"]] = relationship(
+        "ExerciseCard",
+        back_populates="exercise",
+        cascade="all, delete-orphan",
+        order_by="ExerciseCard.position",
+        passive_deletes=True,
+    )
+
+    __table_args__ = (
+        # Impede exercícios com nomes duplicados (case-insensitive) para o mesmo usuário.
+        Index("uq_exercises_user_name_lower", "user_id", func.lower(name), unique=True),
+    )
+
+    def __repr__(self) -> str:
+        return f"<Exercise id={self.id}>"
+
+
+class ExerciseCard(db.Model):
+    __tablename__ = "exercise_cards"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exercise_id: Mapped[int] = mapped_column(
+        ForeignKey("exercises.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    flashcard_id: Mapped[int] = mapped_column(
+        ForeignKey("flashcards.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    position: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+
+    exercise: Mapped["Exercise"] = relationship("Exercise", back_populates="exercise_cards")
+    flashcard: Mapped["Flashcard"] = relationship("Flashcard", back_populates="exercise_links")
+
+    __table_args__ = (
+        # Impede o mesmo card duplicado dentro de um mesmo exercício.
+        Index("uq_exercise_cards_exercise_flashcard", "exercise_id", "flashcard_id", unique=True),
+        CheckConstraint("position >= 0", name="ck_exercise_cards_position_non_negative"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<ExerciseCard exercise={self.exercise_id} flashcard={self.flashcard_id}>"

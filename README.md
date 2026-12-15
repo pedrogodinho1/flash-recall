@@ -10,9 +10,14 @@ Aplicação web de flashcards para estudo por recordação ativa, com interface 
 - Pré-visualização em modal com animação de giro vertical em 3D.
 
 ### Organização e biblioteca
-- Pastas e subpastas por usuário, com pasta padrão `Sem pasta` criada automaticamente.
+- Pastas e subpastas por usuário, com pasta padrão `Principal` criada automaticamente.
 - Ações para criar, renomear, mover e excluir pastas (com escolha entre mover os cartões para outra pasta ou excluí-los junto).
 - Busca por nome, ordenação persistida na sessão (mais recentes, A-Z e Z-A), paginação e alternância entre grade e tabela.
+
+### Exercício de memorização
+- Acesso direto pela navegação lateral (`Criar exercício` quando ainda não há exercícios criados, ou `Memorização` após o primeiro).
+- Seleção de flashcards com filtro por nome e pasta e validação mínima de 5 cards únicos (no front-end e no back-end).
+- Rodada focada com embaralhamento, caixa de resposta livre com limite de 200 caracteres, liberação do botão "Verificar resposta" após digitar, giro vertical 3D para conferência e tela final com opções de jogar novamente ou voltar ao início.
 
 ### Conta e autenticação
 - Página de apresentação para visitantes (`/`) e rota direta `/sobre`.
@@ -58,6 +63,7 @@ Flash Recall/
     ├── auth.py                 # Cadastro, login, logout e recuperação de senha
     ├── account.py              # Perfil, e-mail, senha, troca e exclusão de conta
     ├── cards.py                # Criação, edição e exclusão de flashcards
+    ├── exercises.py            # Criação e execução dos exercícios de memorização
     ├── folders.py              # Gestão hierárquica de pastas
     ├── services/               # Regras de negócio (auth, cards, folders, email, rate limit)
     ├── templates/              # Templates Jinja2 (base, home, about, auth, account, cards, error)
@@ -131,6 +137,7 @@ Copie `.env.example` para `.env` e ajuste os valores conforme o ambiente:
 | Autenticação | `/auth/register`, `/auth/login`, `POST /auth/logout`, `/auth/forgot-password`, `/auth/reset-password/<token>`, `GET /auth/me`, `GET /auth/csrf-token` | Fluxos de autenticação e recuperação de senha |
 | Conta | `GET /account/`, `POST /account/username`, `GET /account/username/availability`, `POST /account/email`, `GET /account/email/availability`, `POST /account/password/verify`, `POST /account/password`, `POST /account/switch`, `POST /account/delete` | Gestão de perfil, credenciais e encerramento de conta |
 | Flashcards | `/cards/new`, `/cards/<id>/edit`, `POST /cards/<id>/delete` | CRUD de flashcards do usuário autenticado |
+| Exercícios | `GET /exercises/`, `/exercises/new`, `/exercises/<id>/edit`, `POST /exercises/<id>/delete`, `GET /exercises/<id>/play` | Criação (mínimo 5 cards), edição, exclusão e execução dos exercícios de memorização |
 | Pastas | `POST /folders/new`, `POST /folders/<id>/rename`, `POST /folders/<id>/move`, `POST /folders/<id>/delete` | Gestão de pastas e subpastas |
 
 ## Documentação adicional

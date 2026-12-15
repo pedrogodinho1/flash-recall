@@ -1,0 +1,228 @@
+{# Página de criação e edição de exercício de memorização com seleção mínima de 5 flashcards. #}
+{% extends "base.html" %}
+
+{% set is_edit = mode == 'edit' %}
+{% block title %}Flash Recall - {{ 'Editar exercício' if is_edit else 'Criar exercício' }}{% endblock %}
+
+{% block content %}
+<section class="border-b border-hairline pb-7">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="editorial-label mb-2">Exercício de memorização</p>
+      <h1 class="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+        {{ 'Editar exercício' if is_edit else 'Criar exercício' }}
+      </h1>
+      <p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
+        {% if is_edit %}
+          Atualize o nome ou altere os flashcards incluídos neste exercício (mínimo de {{ min_cards }} cards).
+        {% else %}
+          Selecione pelo menos {{ min_cards }} flashcards para montar sua rodada de memorização.
+        {% endif %}
+      </p>
+    </div>
+
+    <a
+      href="{{ url_for('exercises.index') if sidebar_has_exercise else url_for('main.index') }}"
+      class="btn-secondary self-start px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] sm:self-auto"
+    >
+      Voltar
+    </a>
+  </div>
+</section>
+
+{% if cards|length < min_cards %}
+  <section class="mt-8">
+    <div class="paper-card mx-auto max-w-xl p-8 text-center sm:p-10">
+      <p class="editorial-label">Mínimo de {{ min_cards }} cards</p>
+      <h2 class="mt-2 font-display text-2xl font-semibold text-ink">
+        Você ainda não tem flashcards suficientes
+      </h2>
+      <p class="mt-3 text-sm leading-relaxed text-ink-muted">
+        Para criar um exercício de memorização é necessário ter pelo menos {{ min_cards }} cards cadastrados.
+        No momento você possui <strong class="font-medium text-ink">{{ cards|length }}</strong>
+        {{ 'card' if cards|length == 1 else 'cards' }}.
+      </p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <a href="{{ url_for('cards.create') }}" class="btn-primary px-5 py-2.5">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-plus h-4 w-4"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+          <span>Criar flashcard</span>
+        </a>
+        <a href="{{ url_for('main.index') }}" class="btn-secondary px-5 py-2.5">
+          Voltar ao início
+        </a>
+      </div>
+    </div>
+  </section>
+{% else %}
+  <form
+    method="post"
+    action="{{ action_url }}"
+    data-exercise-create-form
+    data-mode="{{ mode }}"
+    data-min-cards="{{ min_cards }}"
+    class="mt-7 space-y-6"
+  >
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    {% if error %}
+      <div role="alert" class="rounded-sm border border-danger/60 bg-card px-4 py-3 text-sm text-danger">
+        {{ error }}
+      </div>
+    {% endif %}
+
+    <div class="paper-card p-5 sm:p-6">
+      <label for="exercise-name" class="editorial-label mb-2 block text-ink">
+        Nome do exercício
+      </label>
+      <input
+        id="exercise-name"
+        name="name"
+        type="text"
+        required
+        data-exercise-name
+        maxlength="{{ max_name_length }}"
+        value="{{ form_data.name }}"
+        placeholder="Ex.: Revisão de Biologia, Vocabulário de Inglês..."
+        class="paper-input max-w-lg {% if error_field == 'name' %}border-danger{% endif %}"
+      >
+    </div>
+
+    <div class="space-y-4">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div class="relative min-w-0 flex-1">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-muted"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              type="search"
+              data-exercise-search
+              placeholder="Pesquisar card pelo nome..."
+              aria-label="Pesquisar card pelo nome"
+              class="paper-input pl-10"
+            >
+          </div>
+
+          <select
+            data-exercise-folder-filter
+            aria-label="Filtrar cards por pasta"
+            class="paper-input sm:w-52"
+          >
+            <option value="">Todas as pastas</option>
+            {% for folder in folders %}
+              <option value="{{ folder.id }}">{{ folder.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            data-select-visible
+            class="btn-secondary px-3 py-2 text-xs uppercase tracking-[0.12em]"
+          >
+            Selecionar visíveis
+          </button>
+          <button
+            type="button"
+            data-clear-selection
+            class="btn-secondary px-3 py-2 text-xs uppercase tracking-[0.12em]"
+          >
+            Limpar
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+        <p data-selected-counter class="editorial-label">
+          0 de {{ min_cards }} cards mínimos selecionados
+        </p>
+        <span class="editorial-label">
+          {{ cards|length }} {{ 'card disponível' if cards|length == 1 else 'cards disponíveis' }}
+        </span>
+      </div>
+
+      <div data-filter-empty hidden class="paper-card py-10 text-center">
+        <p class="text-sm text-ink-muted">
+          Nenhum card encontrado com esse filtro.
+        </p>
+      </div>
+
+      <div data-selectable-grid class="grid gap-3.5 sm:grid-cols-2">
+        {% for card in cards %}
+          {% set is_checked = card.id in selected_ids %}
+          <label
+            data-selectable-card
+            data-card-title="{{ card.title }}"
+            data-card-folder="{{ card.folder_id or '' }}"
+            class="paper-card exercise-select-card flex cursor-pointer items-start gap-3.5 p-4 {% if is_checked %}is-selected{% endif %}"
+          >
+            <input
+              type="checkbox"
+              name="card_ids"
+              value="{{ card.id }}"
+              {% if is_checked %}checked{% endif %}
+              data-card-checkbox
+              class="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-ink"
+            >
+
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    style="background-color: {{ card.front_color }};"
+                    class="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-hairline-strong"
+                  ></span>
+                  <span class="truncate text-sm font-semibold text-ink">
+                    {{ card.title }}
+                  </span>
+                </span>
+                <span class="editorial-label shrink-0">
+                  {{ card.folder_name }}
+                </span>
+              </div>
+
+              <p class="mt-2 line-clamp-2 font-serif text-sm leading-relaxed text-ink-muted">
+                {{ card.front }}
+              </p>
+            </div>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-4 border-t border-hairline pt-6 sm:flex-row sm:items-center sm:justify-between">
+      <p data-selection-status class="text-sm text-ink-muted">
+        Selecione pelo menos {{ min_cards }} cards para liberar a criação do exercício.
+      </p>
+
+      <button
+        type="submit"
+        data-exercise-submit
+        {% if selected_ids|length < min_cards or not form_data.name.strip() %}disabled{% endif %}
+        class="btn-primary self-start px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] sm:self-auto"
+      >
+        {{ 'Salvar alterações' if is_edit else 'Criar e começar exercício' }}
+      </button>
+    </div>
+  </form>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {% if cards|length >= min_cards %}
+    <script src="{{ url_for('static', filename='js/exercise-create.js') }}" defer></script>
+  {% endif %}
+{% endblock %}

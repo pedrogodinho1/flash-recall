@@ -700,6 +700,30 @@ html[data-theme="dark"] {
     box-shadow: 0 1px 2px rgba(35, 34, 32, 0.06);
   }
 
+  /* Seleção de cards para o exercício de memorização (sem hover:scale). */
+  .exercise-select-card {
+    transition: border-color 150ms ease-out, background-color 150ms ease-out;
+  }
+
+  .exercise-select-card:hover {
+    border-color: var(--ink-primary);
+  }
+
+  .exercise-select-card.is-selected {
+    border-color: var(--ink-primary);
+    background-color: var(--bg-subtle);
+  }
+
+  /* Estado somente leitura do campo de resposta após virar o card no exercício. */
+  .paper-input[readonly] {
+    background-color: color-mix(in srgb, var(--bg-subtle) 65%, var(--bg-card));
+    color: var(--ink-primary);
+  }
+
+  .exercise-progress-fill {
+    transition: width 220ms ease-out;
+  }
+
   /* Desativa transições de componentes quando o usuário prefere movimento reduzido. */
   @media (prefers-reduced-motion: reduce) {
     .eye-icon,
@@ -709,7 +733,8 @@ html[data-theme="dark"] {
     html[data-sidebar-ready="true"] .app-sidebar,
     .theme-switch,
     .theme-switch-thumb,
-    .page-loader {
+    .page-loader,
+    .exercise-progress-fill {
       transition: none;
     }
 

@@ -58,8 +58,10 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     from app.account import account_bp
     from app.auth import auth_bp
     from app.cards import cards_bp
+    from app.exercises import exercises_bp
     from app.folders import folders_bp
     from app.routes import main_bp
+    from app.services.exercise_service import has_user_exercise
     from app.services.flashcard_service import is_dark_color
     from app.services.folder_service import MAX_FOLDER_NAME_LENGTH, list_user_folders
 
@@ -67,6 +69,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(account_bp)
     app.register_blueprint(cards_bp)
+    app.register_blueprint(exercises_bp)
     app.register_blueprint(folders_bp)
 
     # Filtro Jinja para ajustar automaticamente a cor da tinta em cards com fundo escuro.
@@ -96,17 +99,26 @@ def create_app(config_overrides: dict | None = None) -> Flask:
             return
         _enforce_session_lifetime()
 
-    # Disponibiliza as pastas do usuário para o menu lateral em todas as páginas autenticadas.
+    # Disponibiliza pastas e estado de exercícios do usuário para o menu lateral em todas as páginas autenticadas.
     @app.context_processor
     def inject_sidebar_folders():
         if getattr(g, "_rendering_error_page", False):
-            return {"sidebar_folders": [], "max_folder_name_length": MAX_FOLDER_NAME_LENGTH}
+            return {
+                "sidebar_folders": [],
+                "sidebar_has_exercise": False,
+                "max_folder_name_length": MAX_FOLDER_NAME_LENGTH,
+            }
         if current_user.is_authenticated:
             return {
                 "sidebar_folders": list_user_folders(current_user.id),
+                "sidebar_has_exercise": has_user_exercise(current_user.id),
                 "max_folder_name_length": MAX_FOLDER_NAME_LENGTH,
             }
-        return {"sidebar_folders": [], "max_folder_name_length": MAX_FOLDER_NAME_LENGTH}
+        return {
+            "sidebar_folders": [],
+            "sidebar_has_exercise": False,
+            "max_folder_name_length": MAX_FOLDER_NAME_LENGTH,
+        }
 
     @app.after_request
     def apply_security_headers(response):

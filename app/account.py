@@ -25,6 +25,7 @@ from app.services.auth_service import (
     validate_username,
     verify_user_password,
 )
+from app.services.exercise_service import invalidate_exercise_cache
 from app.services.folder_service import invalidate_folder_cache
 from app.services.rate_limiter import auth_limiter
 
@@ -464,6 +465,7 @@ def delete_account():
         auth_limiter.reset(rate_key)
 
     invalidate_folder_cache(user_id)
+    invalidate_exercise_cache(user_id)
     clear_authenticated_session()
     if wants_json():
         return jsonify({"status": "ok", "next": url_for("auth.login")}), 200
