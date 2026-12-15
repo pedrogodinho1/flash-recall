@@ -1,5 +1,5 @@
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
-from flask_login import current_user, login_required
+from flask_login import current_user
 
 from app.http_utils import parse_optional_int
 from app.services.flashcard_service import (
@@ -18,8 +18,11 @@ _SORT_SESSION_KEY = "cards_sort_order"
 
 
 @main_bp.route("/")
-@login_required
 def index():
+    # Visitantes não autenticados veem a página de apresentação com acesso a login/cadastro.
+    if not current_user.is_authenticated:
+        return render_template("about.html")
+
     ensure_default_folder(current_user.id)
 
     page = request.args.get("page", 1, type=int) or 1
@@ -80,6 +83,12 @@ def index():
         sort_order=sort_order,
         active_folder=active_folder,
     )
+
+
+@main_bp.route("/sobre")
+def about():
+    # Rota direta para a página de apresentação (acessível logado ou deslogado).
+    return render_template("about.html")
 
 
 @main_bp.route("/health")

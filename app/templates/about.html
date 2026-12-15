@@ -1,0 +1,111 @@
+{# Página simples de apresentação do Flash Recall (objetivo, funcionalidades e acesso à conta). #}
+{% extends "base.html" %}
+
+{% block title %}Flash Recall - Sobre{% endblock %}
+
+{% block content %}
+<article class="mx-auto w-full max-w-3xl py-4 sm:py-8">
+  <header class="border-b border-hairline pb-8">
+    <p class="editorial-label mb-3">A Plataforma de Recordação Ativa</p>
+    <h1 class="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl md:text-5xl">
+      Estude com calma, foco e memória ativa.
+    </h1>
+    <p class="mt-4 max-w-2xl text-base leading-relaxed text-ink-muted sm:text-lg">
+      O <strong class="font-medium text-ink">Flash Recall</strong> é um aplicativo de flashcards pensado como fichas de estudo de papel: limpo, sem distrações e focado no que realmente ajuda você a reter conhecimento no longo prazo.
+    </p>
+  </header>
+
+  <section aria-labelledby="about-goal-title" class="border-b border-hairline py-8">
+    <p class="editorial-label mb-2">Objetivo</p>
+    <h2 id="about-goal-title" class="font-display text-2xl font-semibold tracking-tight text-ink">
+      Revisar melhor, sem ruído visual
+    </h2>
+    <p class="mt-3 text-sm leading-relaxed text-ink-muted sm:text-base">
+      A técnica de recordação ativa consiste em tentar lembrar uma resposta antes de consultá-la. O Flash Recall oferece um ambiente editorial tranquilo para você transformar conteúdos em perguntas diretas, revisar frente e verso e acompanhar seus estudos com clareza.
+    </p>
+  </section>
+
+  <section aria-labelledby="about-features-title" class="border-b border-hairline py-8">
+    <p class="editorial-label mb-2">Funcionalidades</p>
+    <h2 id="about-features-title" class="font-display text-2xl font-semibold tracking-tight text-ink">
+      O que você pode fazer por aqui
+    </h2>
+
+    <div class="mt-6 grid gap-4 sm:grid-cols-2">
+      <div class="paper-card p-5">
+        <div class="flex items-center gap-2.5 text-ink">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-layers h-4 w-4 shrink-0 text-ink-muted"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+          <h3 class="text-sm font-semibold text-ink">Flashcards personalizáveis</h3>
+        </div>
+        <p class="mt-2 text-sm leading-relaxed text-ink-muted">
+          Crie frente e verso com cores da paleta editorial ou hex personalizada, escolha borda e arredondamento e vire cada card em 3D.
+        </p>
+      </div>
+
+      <div class="paper-card p-5">
+        <div class="flex items-center gap-2.5 text-ink">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-folder h-4 w-4 shrink-0 text-ink-muted"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+          <h3 class="text-sm font-semibold text-ink">Pastas e subpastas</h3>
+        </div>
+        <p class="mt-2 text-sm leading-relaxed text-ink-muted">
+          Organize seus estudos por matéria em pastas aninhadas, com pesquisa rápida, ordenação A–Z e visualização em cards ou tabela.
+        </p>
+      </div>
+
+      <div class="paper-card p-5">
+        <div class="flex items-center gap-2.5 text-ink">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-sun-moon h-4 w-4 shrink-0 text-ink-muted"><path d="M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/></svg>
+          <h3 class="text-sm font-semibold text-ink">Modo claro e escuro</h3>
+        </div>
+        <p class="mt-2 text-sm leading-relaxed text-ink-muted">
+          Alterne entre o papel creme e o carvão quente para estudar com conforto visual em qualquer horário.
+        </p>
+      </div>
+
+      <div class="paper-card p-5">
+        <div class="flex items-center gap-2.5 text-ink">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-shield-check h-4 w-4 shrink-0 text-ink-muted"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+          <h3 class="text-sm font-semibold text-ink">Conta segura e pessoal</h3>
+        </div>
+        <p class="mt-2 text-sm leading-relaxed text-ink-muted">
+          Seus cards ficam vinculados à sua conta, com gestão de perfil, troca de e-mail e senha e recuperação de acesso por e-mail.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="pt-8 text-center">
+    {% if current_user.is_authenticated %}
+      <p class="text-sm text-ink-muted">
+        Você já está conectado como <strong class="font-medium text-ink">{{ current_user.name }}</strong>.
+      </p>
+      <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <a
+          href="{{ url_for('main.index') }}"
+          class="btn-primary px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em]"
+        >
+          Ir para meus cards
+        </a>
+      </div>
+    {% else %}
+      <p class="text-sm text-ink-muted">
+        Pronto para começar suas revisões?
+      </p>
+      <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <a
+          href="{{ url_for('auth.login') }}"
+          class="btn-primary px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em]"
+        >
+          Entrar
+        </a>
+        <a
+          href="{{ url_for('auth.register') }}"
+          class="btn-secondary px-6 py-2.5 text-xs font-medium uppercase tracking-[0.16em]"
+        >
+          Criar conta
+        </a>
+      </div>
+    {% endif %}
+  </section>
+</article>
+{% endblock %}
