@@ -280,6 +280,16 @@ html[data-theme="dark"] {
     outline: none;
   }
 
+  /* Remove o X azul nativo dos navegadores em inputs de busca para usar o botão editorial próprio. */
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
   /* Alternância visual do olho abrindo/fechando no campo de senha (curta e contida). */
   .eye-toggle-stage {
     position: relative;

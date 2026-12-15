@@ -69,12 +69,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const serverSearch = workspace.dataset.serverSearch === "true";
   const searchForm = workspace.querySelector("[data-search-form]");
   const searchInput = workspace.querySelector("[data-card-search]");
+  const searchClearBtn = workspace.querySelector("[data-search-clear]");
   const countEl = workspace.querySelector("[data-cards-count]");
   const emptySearchEl = workspace.querySelector("[data-search-empty]");
   const gridItems = gridPanel ? Array.from(gridPanel.querySelectorAll("[data-card-item]")) : [];
   const tableItems = tablePanel ? Array.from(tablePanel.querySelectorAll("[data-card-item]")) : [];
 
+  const syncClearButton = () => {
+    if (searchClearBtn && searchInput) {
+      searchClearBtn.hidden = searchInput.value.length === 0;
+    }
+  };
+
   function applySearch() {
+    syncClearButton();
     if (serverSearch) {
       const hasItems = gridItems.length > 0;
       if (emptySearchEl) emptySearchEl.hidden = hasItems;
@@ -113,10 +121,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  let debounceTimer = null;
+
   if (searchInput) {
+    syncClearButton();
     if (serverSearch && searchForm) {
-      let debounceTimer = null;
       searchInput.addEventListener("input", () => {
+        syncClearButton();
         window.clearTimeout(debounceTimer);
         debounceTimer = window.setTimeout(() => {
           searchForm.requestSubmit();
@@ -131,6 +142,20 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
     }
+  }
+
+  if (searchClearBtn && searchInput) {
+    searchClearBtn.addEventListener("click", () => {
+      window.clearTimeout(debounceTimer);
+      searchInput.value = "";
+      syncClearButton();
+      if (serverSearch && searchForm) {
+        searchForm.requestSubmit();
+      } else {
+        applySearch();
+        searchInput.focus();
+      }
+    });
   }
 
   // Preserva um texto digitado na busca local caso o usuário clique no botão A-Z / Z-A.

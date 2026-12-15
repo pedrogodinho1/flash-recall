@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const isEditMode = form.dataset.mode === "edit";
   const nameInput = form.querySelector("[data-exercise-name]");
   const searchInput = form.querySelector("[data-exercise-search]");
+  const searchClearBtn = form.querySelector("[data-exercise-search-clear]");
   const folderFilter = form.querySelector("[data-exercise-folder-filter]");
   const selectVisibleBtn = form.querySelector("[data-select-visible]");
   const clearSelectionBtn = form.querySelector("[data-clear-selection]");
@@ -82,6 +83,9 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const applyFilters = () => {
+    if (searchClearBtn && searchInput) {
+      searchClearBtn.hidden = searchInput.value.length === 0;
+    }
     const query = normalizeText(searchInput ? searchInput.value : "");
     const folderId = folderFilter ? folderFilter.value : "";
     let visibleCount = 0;
@@ -108,6 +112,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (searchInput) {
     searchInput.addEventListener("input", applyFilters);
+  }
+
+  if (searchClearBtn && searchInput) {
+    searchClearBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      applyFilters();
+      searchInput.focus();
+    });
   }
 
   if (folderFilter) {

@@ -88,8 +88,18 @@
           data-card-search
           placeholder="Pesquisar card pelo nome..."
           aria-label="Pesquisar card pelo nome"
-          class="paper-input pl-10"
+          class="paper-input pl-10 pr-9"
         >
+        <button
+          type="button"
+          data-search-clear
+          aria-label="Limpar pesquisa"
+          title="Limpar pesquisa"
+          {% if not search_query %}hidden{% endif %}
+          class="absolute top-1/2 right-2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-x h-3.5 w-3.5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </form>
 
       {% set next_sort = 'desc' if sort_order == 'asc' else 'asc' %}
