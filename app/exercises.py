@@ -56,9 +56,27 @@ def _editor_context(mode: str, action_url: str, user_id: int) -> dict:
     }
 
 
+def _render_editor_error(err: ExerciseError, raw_name: str, raw_card_ids, ctx: dict):
+    """Padroniza respostas de erro de validação em JSON ou HTML preservando seleções feitas pelo usuário."""
+    if wants_json():
+        return jsonify({"error": err.message, "field": err.field}), err.status_code
+    return (
+        render_template(
+            "exercises/create.html",
+            error=err.message,
+            error_field=err.field,
+            form_data={"name": raw_name},
+            selected_ids=_extract_selected_ids_for_form(raw_card_ids if isinstance(raw_card_ids, list) else []),
+            **ctx,
+        ),
+        err.status_code,
+    )
+
+
 @exercises_bp.get("/")
 @login_required
 def index():
+    """Lista os exercícios do usuário ou redireciona para criação quando ainda não há nenhum."""
     exercises = list_user_exercises(current_user.id)
     if wants_json():
         return jsonify(
@@ -89,6 +107,7 @@ def index():
 @exercises_bp.route("/new", methods=["GET", "POST"])
 @login_required
 def create():
+    """Cria um novo exercício de memorização (nome obrigatório único + mínimo de 5 cards)."""
     ctx = _editor_context(mode="create", action_url=url_for("exercises.create"), user_id=current_user.id)
 
     if request.method == "GET":
@@ -102,29 +121,16 @@ def create():
     raw_name, raw_card_ids = _extract_exercise_input()
 
     try:
-        exercise = create_exercise(
+        exercise, card_count = create_exercise(
             user_id=current_user.id,
             raw_card_ids=raw_card_ids,
             name=raw_name,
         )
     except ExerciseError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        return (
-            render_template(
-                "exercises/create.html",
-                error=err.message,
-                error_field=err.field,
-                form_data={"name": raw_name},
-                selected_ids=_extract_selected_ids_for_form(raw_card_ids if isinstance(raw_card_ids, list) else []),
-                **ctx,
-            ),
-            err.status_code,
-        )
+        return _render_editor_error(err, raw_name, raw_card_ids, ctx)
 
     play_url = url_for("exercises.play", exercise_id=exercise.id)
     if wants_json():
-        card_count = len(set(int(cid) for cid in raw_card_ids))
         return jsonify({"exercise": serialize_exercise(exercise, card_count), "play_url": play_url}), 201
 
     return redirect(play_url)
@@ -133,6 +139,7 @@ def create():
 @exercises_bp.route("/<int:exercise_id>/edit", methods=["GET", "POST"])
 @login_required
 def edit(exercise_id: int):
+    """Edita nome e flashcards vinculados a um exercício pertencente ao usuário."""
     try:
         exercise, existing_card_ids = get_exercise_card_ids(current_user.id, exercise_id)
     except ExerciseError as err:
@@ -158,29 +165,16 @@ def edit(exercise_id: int):
     raw_name, raw_card_ids = _extract_exercise_input()
 
     try:
-        updated = update_exercise(
+        updated, card_count = update_exercise(
             user_id=current_user.id,
             exercise_id=exercise.id,
             raw_card_ids=raw_card_ids,
             name=raw_name,
         )
     except ExerciseError as err:
-        if wants_json():
-            return jsonify({"error": err.message, "field": err.field}), err.status_code
-        return (
-            render_template(
-                "exercises/create.html",
-                error=err.message,
-                error_field=err.field,
-                form_data={"name": raw_name},
-                selected_ids=_extract_selected_ids_for_form(raw_card_ids if isinstance(raw_card_ids, list) else []),
-                **ctx,
-            ),
-            err.status_code,
-        )
+        return _render_editor_error(err, raw_name, raw_card_ids, ctx)
 
     if wants_json():
-        card_count = len(set(int(cid) for cid in raw_card_ids))
         return jsonify({"exercise": serialize_exercise(updated, card_count)}), 200
 
     flash("Exercício atualizado com sucesso.", "success")

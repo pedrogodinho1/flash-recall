@@ -32,7 +32,9 @@ A duração máxima das sessões autenticadas é fixa em 7 dias (`SESSION_LIFETI
 
 ## Banco de dados (SQLite e migrações)
 
-O banco local fica em `instance/flash_recall.db` (ignorado no Git). O Flask-Migrate está configurado com `render_as_batch=True` para suportar alterações de colunas e constraints no SQLite.
+O banco local fica em `instance/flash_recall.db` (ignorado no Git). Em `app/extensions.py`, toda conexão SQLite ativa `PRAGMA foreign_keys=ON`, `busy_timeout=5000` e `journal_mode=WAL`, e o Flask-Migrate usa `render_as_batch=True` para suportar alterações de colunas e constraints no SQLite.
+
+Índices únicos baseados em expressão (`lower(...)` em `users`, `folders`, `flashcards` e `exercises`) são criados via migrações explícitas (`CREATE UNIQUE INDEX IF NOT EXISTS ...`), pois o autogenerate do Alembic no SQLite não reflete índices por expressão.
 
 Sempre que alterar os modelos em `app/models.py`, gere e aplique uma nova migração:
 

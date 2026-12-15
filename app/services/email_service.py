@@ -43,8 +43,8 @@ def _build_password_reset_message(
         "Recebemos uma solicitação para redefinir a senha da sua conta no Flash Recall.\n\n"
         f"Acesse o link abaixo para escolher uma nova senha (válido por {expiration_minutes} minutos):\n"
         f"{reset_url}\n\n"
-        "Se você não fez essa solicitação, pode ignorar este e-mail com segurança — "
-        "sua senha atual permanecerá inalterada.\n\n"
+        "Se você não fez essa solicitação, pode ignorar este e-mail com segurança. "
+        "Sua senha atual permanecerá inalterada.\n\n"
         "Flash Recall"
     )
     msg.set_content(plain_body, subtype="plain", charset="utf-8")

@@ -169,20 +169,20 @@ def _ensure_unique_title(
     clean_title: str,
     exclude_card_id: int | None = None,
 ) -> None:
-    """Impede nomes duplicados (case-insensitive) entre os cards do mesmo usuário."""
-    query = select(Flashcard.id).where(
-        Flashcard.user_id == user_id,
-        func.lower(Flashcard.title) == clean_title.lower(),
-    )
+    """Impede nomes duplicados (case-insensitive com suporte a acentos) entre os cards do usuário."""
+    # Compara via casefold() em Python porque o lower() padrão do SQLite só converte ASCII.
+    target = clean_title.casefold()
+    query = select(Flashcard.id, Flashcard.title).where(Flashcard.user_id == user_id)
     if exclude_card_id is not None:
         query = query.where(Flashcard.id != exclude_card_id)
 
-    if db.session.scalar(query.limit(1)) is not None:
-        raise FlashcardError(
-            "Você já possui um card com esse nome.",
-            status_code=409,
-            field="title",
-        )
+    for _card_id, existing_title in db.session.execute(query).all():
+        if (existing_title or "").strip().casefold() == target:
+            raise FlashcardError(
+                "Você já possui um card com esse nome.",
+                status_code=409,
+                field="title",
+            )
 
 
 def _resolve_folder_id(user_id: int, folder_id: int | None) -> int:

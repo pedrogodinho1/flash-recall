@@ -54,10 +54,9 @@ def _ensure_unique_folder_name(
     parent_id: int | None,
     exclude_folder_id: int | None = None,
 ) -> None:
-    query = select(Folder.id).where(
-        Folder.user_id == user_id,
-        func.lower(Folder.name) == clean_name.lower(),
-    )
+    """Impede pastas duplicadas no mesmo nível (case-insensitive com suporte a acentos)."""
+    target = clean_name.casefold()
+    query = select(Folder.id, Folder.name).where(Folder.user_id == user_id)
     if parent_id is None:
         query = query.where(Folder.parent_id.is_(None))
     else:
@@ -66,8 +65,9 @@ def _ensure_unique_folder_name(
     if exclude_folder_id is not None:
         query = query.where(Folder.id != exclude_folder_id)
 
-    if db.session.scalar(query.limit(1)) is not None:
-        raise FolderError("Já existe uma pasta com esse nome nesse nível.", status_code=409, field="name")
+    for _folder_id, existing_name in db.session.execute(query).all():
+        if (existing_name or "").strip().casefold() == target:
+            raise FolderError("Já existe uma pasta com esse nome nesse nível.", status_code=409, field="name")
 
 
 def ensure_default_folder(user_id: int) -> Folder:

@@ -10,7 +10,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
 from app.http_utils import as_str, has_control_chars
-from app.models import Flashcard, Folder, User
+from app.models import Exercise, ExerciseCard, Flashcard, Folder, User
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _PASSWORD_RESET_SALT = "flash-recall-password-reset"
@@ -328,7 +328,10 @@ def delete_user_account(user: User, password) -> None:
     verify_user_password(user, password)
 
     user_id = user.id
-    # Remove os vínculos em ordem explícita para evitar conflitos de FK com subpastas aninhadas.
+    # Remove os vínculos em ordem explícita para evitar conflitos de FK entre exercícios, cards e subpastas.
+    user_exercise_ids = select(Exercise.id).where(Exercise.user_id == user_id)
+    db.session.execute(delete(ExerciseCard).where(ExerciseCard.exercise_id.in_(user_exercise_ids)))
+    db.session.execute(delete(Exercise).where(Exercise.user_id == user_id))
     db.session.execute(delete(Flashcard).where(Flashcard.user_id == user_id))
     db.session.execute(update(Folder).where(Folder.user_id == user_id).values(parent_id=None))
     db.session.execute(delete(Folder).where(Folder.user_id == user_id))

@@ -116,7 +116,8 @@ class Folder(db.Model):
         cascade="all, delete",
         passive_deletes=True,
     )
-    # Sem cascade de exclusão: ao apagar uma pasta, os cards ficam sem categoria (folder_id=NULL).
+    # Fallback de integridade no banco: se uma pasta for removida direto via SQL, os cards ficam sem pasta (SET NULL).
+    # Na aplicação, `folder_service.delete_folder` move ou exclui os cards conforme escolha do usuário.
     flashcards: Mapped[list["Flashcard"]] = relationship(
         "Flashcard",
         back_populates="folder",
@@ -221,7 +222,6 @@ class Exercise(db.Model):
     name: Mapped[str] = mapped_column(
         String(120),
         nullable=False,
-        default="Exercício de memorização",
         server_default="Exercício de memorização",
     )
     user_id: Mapped[int] = mapped_column(

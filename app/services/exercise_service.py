@@ -11,6 +11,7 @@ from app.services.flashcard_service import is_dark_color
 from app.services.folder_service import DEFAULT_FOLDER_NAME
 
 MIN_EXERCISE_CARDS = 5
+MAX_EXERCISE_CARDS = 200
 MAX_EXERCISE_NAME_LENGTH = 80
 MAX_EXERCISE_ANSWER_LENGTH = 200
 
@@ -182,12 +183,19 @@ def list_selectable_flashcards(user_id: int) -> list[dict]:
 
 
 def _validate_and_resolve_card_ids(user_id: int, raw_card_ids) -> list[int]:
-    """Valida mínimo de 5 cards únicos e confirma em uma consulta que todos pertencem ao usuário."""
+    """Valida quantidade (5 a 200 cards únicos) e confirma em uma consulta que todos pertencem ao usuário."""
     unique_ids = _parse_unique_card_ids(raw_card_ids)
 
     if len(unique_ids) < MIN_EXERCISE_CARDS:
         raise ExerciseError(
             f"Selecione pelo menos {MIN_EXERCISE_CARDS} cards para criar o exercício.",
+            status_code=400,
+            field="card_ids",
+        )
+
+    if len(unique_ids) > MAX_EXERCISE_CARDS:
+        raise ExerciseError(
+            f"Um exercício pode conter no máximo {MAX_EXERCISE_CARDS} cards.",
             status_code=400,
             field="card_ids",
         )
@@ -210,8 +218,8 @@ def _validate_and_resolve_card_ids(user_id: int, raw_card_ids) -> list[int]:
     return unique_ids
 
 
-def create_exercise(user_id: int, raw_card_ids, name) -> Exercise:
-    """Cria um exercício validando nome obrigatório único e mínimo de 5 cards pertencentes ao usuário."""
+def create_exercise(user_id: int, raw_card_ids, name) -> tuple[Exercise, int]:
+    """Cria um exercício validando nome obrigatório único e 5 a 200 cards do usuário; retorna (exercise, total)."""
     clean_name = _validate_exercise_name(name)
     _ensure_unique_exercise_name(user_id, clean_name)
     unique_ids = _validate_and_resolve_card_ids(user_id, raw_card_ids)
@@ -239,7 +247,7 @@ def create_exercise(user_id: int, raw_card_ids, name) -> Exercise:
         ) from exc
 
     invalidate_exercise_cache(user_id)
-    return exercise
+    return exercise, len(unique_ids)
 
 
 def get_exercise_card_ids(user_id: int, exercise_id: int) -> tuple[Exercise, set[int]]:
@@ -253,8 +261,8 @@ def get_exercise_card_ids(user_id: int, exercise_id: int) -> tuple[Exercise, set
     return exercise, card_ids
 
 
-def update_exercise(user_id: int, exercise_id: int, raw_card_ids, name) -> Exercise:
-    """Atualiza nome e flashcards de um exercício validando unicidade, dono e mínimo de 5 cards."""
+def update_exercise(user_id: int, exercise_id: int, raw_card_ids, name) -> tuple[Exercise, int]:
+    """Atualiza nome e flashcards de um exercício validando unicidade, dono e quantidade; retorna (exercise, total)."""
     exercise = get_user_exercise(user_id, exercise_id)
     clean_name = _validate_exercise_name(name)
     _ensure_unique_exercise_name(user_id, clean_name, exclude_exercise_id=exercise.id)
@@ -286,7 +294,7 @@ def update_exercise(user_id: int, exercise_id: int, raw_card_ids, name) -> Exerc
         ) from exc
 
     invalidate_exercise_cache(user_id)
-    return exercise
+    return exercise, len(unique_ids)
 
 
 def delete_exercise(user_id: int, exercise_id: int) -> None:

@@ -16,8 +16,8 @@ Aplicação web de flashcards para estudo por recordação ativa, com interface 
 
 ### Exercício de memorização
 - Acesso direto pela navegação lateral (`Criar exercício` quando ainda não há exercícios criados, ou `Memorização` após o primeiro).
-- Seleção de flashcards com filtro por nome e pasta e validação mínima de 5 cards únicos (no front-end e no back-end).
-- Rodada focada com embaralhamento, caixa de resposta livre com limite de 200 caracteres, liberação do botão "Verificar resposta" após digitar, giro vertical 3D para conferência e tela final com opções de jogar novamente ou voltar ao início.
+- Criação, edição e exclusão de exercícios (preservando os flashcards da biblioteca), com nome obrigatório único por usuário (case-insensitive com suporte a acentos) e seleção entre 5 e 200 cards únicos com filtro por nome e pasta.
+- Rodada focada com embaralhamento, visualização do cartão sem botão `×` e sem fechamento clicando fora, caixa de resposta livre com limite de 200 caracteres, liberação do botão "Verificar resposta" após digitar, giro vertical 3D para conferência e tela final com opções de jogar novamente ou voltar ao início.
 
 ### Conta e autenticação
 - Página de apresentação para visitantes (`/`) e rota direta `/sobre`.
@@ -41,7 +41,7 @@ Aplicação web de flashcards para estudo por recordação ativa, com interface 
 - Proteção CSRF global em formulários HTML e endpoints JSON (`/auth/csrf-token`).
 - Cookies de sessão com `HttpOnly` e `SameSite=Lax` (`Secure` ativado em `FLASK_ENV=production`) e expiração absoluta de 7 dias.
 - Rate limiting em memória para login, cadastro, recuperação de senha, verificação de senha atual, exclusão de conta e checagem de disponibilidade.
-- Isolamento de dados por `user_id` em pastas e flashcards, validação contra Open Redirect no parâmetro `next`, limite de payload de 1 MB e cabeçalhos de segurança (`Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`).
+- Isolamento de dados por `user_id` em pastas, flashcards e exercícios (anti-IDOR), validação contra Open Redirect no parâmetro `next`, limite de payload de 1 MB e cabeçalhos de segurança (`Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`).
 
 ## Estrutura do projeto
 
@@ -57,16 +57,16 @@ Flash Recall/
     ├── __init__.py             # Application Factory, cabeçalhos, sessão e handlers de erro
     ├── config.py               # Configurações via variáveis de ambiente
     ├── extensions.py           # Instâncias de SQLAlchemy, Migrate, LoginManager e CSRF
-    ├── models.py               # Modelos User, Folder e Flashcard
+    ├── models.py               # Modelos User, Folder, Flashcard, Exercise e ExerciseCard
     ├── http_utils.py           # Helpers de payload, JSON e IP do cliente
     ├── routes.py               # Biblioteca (/), página sobre (/sobre) e /health
     ├── auth.py                 # Cadastro, login, logout e recuperação de senha
     ├── account.py              # Perfil, e-mail, senha, troca e exclusão de conta
     ├── cards.py                # Criação, edição e exclusão de flashcards
-    ├── exercises.py            # Criação e execução dos exercícios de memorização
+    ├── exercises.py            # Criação, edição, exclusão e execução dos exercícios de memorização
     ├── folders.py              # Gestão hierárquica de pastas
-    ├── services/               # Regras de negócio (auth, cards, folders, email, rate limit)
-    ├── templates/              # Templates Jinja2 (base, home, about, auth, account, cards, error)
+    ├── services/               # Regras de negócio (auth, cards, folders, exercises, email, rate limit)
+    ├── templates/              # Templates Jinja2 (base, home, about, auth, account, cards, exercises, error)
     └── static/
         ├── css/                # input.css (fonte) e output.css (gerado pelo Tailwind)
         ├── img/                # Logos, favicon e arte da tela de erro
